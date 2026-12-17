@@ -1,1 +1,165 @@
-# Fasting
+# Fasting — PWA de ayuno, alimentación y salud
+
+**Documento maestro de continuidad — 2026-12-16**
+
+Estado: definición funcional inicial. Este documento registra decisiones de producto, propuestas técnicas y pendientes; no acredita que exista código implementado. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
+
+## 1. Propósito y alcance confirmado
+
+Aplicación personal para iPhone, instalada desde Safari como PWA. Su objetivo es facilitar una alimentación sostenible, organizar el ayuno, registrar comidas y actividad, estimar el balance energético y detectar patrones de hambre nocturna. Priorizar adherencia, bienestar, flexibilidad y privacidad frente a rachas, restricciones rígidas o falsa precisión.
+
+Requisitos aceptados por el propietario:
+
+- Permanecer **siempre como PWA**. No migrar a Swift, Xcode, Capacitor ni aplicación nativa.
+- Ayuno 16:8 como referencia, con horarios y duración editables; no imponer el protocolo cuando no resulte apropiado.
+- Temporizador, registro e historial de ayunos.
+- Planificador de comidas, recetas y lista de compras.
+- Registro de peso, medidas y progreso.
+- Registro de hambre, ansiedad e impulsos de comer, especialmente nocturnos.
+- Fotografiar menús de restaurantes y obtener recomendaciones personalizadas sobre qué pedir.
+- Fotografiar alimentos consumidos y estimar calorías diarias; comparar con gasto energético para estimar déficit.
+- Considerar datos de Huawei Health y Apple Salud cuando se puedan obtener de manera compatible con una PWA.
+- Desarrollar gradualmente por módulos con ChatGPT, Google Stitch, Codex y Claude.
+
+## 2. Perfil y personalización
+
+El propietario tiene horarios laborales variables, incluyendo conciertos nocturnos y madrugadas. Evitar asumir que todos los días tienen la misma ventana de alimentación. Preferir preparaciones económicas, fáciles, rápidas, saciadoras y moderadas en carbohidratos; permitir ajustes individuales según tolerancia digestiva, reflujo y episodios de hambre o pérdida de control al comer. No imponer restricciones generalizadas ni etiquetar alimentos como prohibidos sin justificación.
+
+El objetivo inicial discutido fue 95 kg, pero debe ser configurable y revisable. Edad, sexo, estatura, peso, objetivo, horarios, síntomas y preferencias serán datos editables en la aplicación, no constantes del código. No publicar datos clínicos ni medidas personales reales en GitHub; usar perfiles sintéticos durante desarrollo. Los valores personales vigentes deben confirmarse desde el perfil privado, sin recuperar cifras antiguas como si fueran actuales.
+
+La aplicación no diagnostica ni sustituye atención clínica. Si el ayuno incrementa hambre intensa, ansiedad o episodios de pérdida de control, priorizar comer regularmente y recomendar valoración profesional; no sugerir prolongar el ayuno, compensar comidas ni perseguir déficits agresivos. Permitir desactivar calorías, metas, rachas y avisos.
+
+## 3. Experiencia de usuario
+
+Propuesta inicial de navegación inferior (pendiente de aprobación visual): Hoy, Comidas, Progreso, Bienestar, Perfil. Historial de ayuno accesible desde Hoy. Diseño mobile-first, controles grandes, pocos pasos, accesibilidad, contraste y modo offline claramente indicado.
+
+### Hoy
+
+- Mostrar estado actual (ayuno, ventana de alimentación o sin plan activo), temporizador, hora de inicio, duración objetivo y finalización prevista.
+- Iniciar/terminar ayuno manualmente, modificar duración y horarios, corregir registros sin perder historial.
+- Próxima comida prevista y acciones rápidas para registrar comida, peso, hambre o ansiedad.
+- Acción de cámara: fotografiar comida, analizar menú, escanear etiqueta, registrar manualmente.
+- Resumen del día: duración real de ayuno, comidas, proteína y energía estimadas, actividad disponible, balance probable y registros de bienestar. No presentar métricas de peso o energía si el usuario elige ocultarlas.
+
+### Ayuno
+
+- Protocolo base 16:8 flexible. Duraciones planificadas y reales separadas; edición por día.
+- Registro de inicio y fin con fecha, zona horaria y cruce de medianoche. Temporizador calculado a partir de marcas temporales persistidas, no de un contador que dependa de mantener abierta la PWA.
+- Historial y calendario, corrección manual, recordatorios opcionales sujetos a capacidades web/iOS. Rachas opcionales sin culpa ni penalización.
+- No recomendar compensar comidas ni extender un ayuno como castigo. Permitir finalizarlo en cualquier momento.
+
+### Alimentación
+
+- Plan semanal editable, recetas, porciones, sustituciones, alimentos frecuentes, preparación por lotes y lista de compras automática por categorías.
+- Distinguir comida planificada de comida realmente consumida; evitar doble conteo.
+- Registro rápido sin pesar obligatoriamente cada alimento; cantidades manuales opcionales y estimaciones de proteína, fibra, carbohidratos, grasas y energía cuando haya evidencia suficiente.
+- Considerar gustos, presupuesto, saciedad, tolerancia digestiva y preparación; no garantizar ausencia de síntomas.
+
+### Cámara e IA: análisis de menú
+
+1. Capturar o cargar una o varias páginas del menú; permitir añadir páginas y corregir texto ilegible.
+2. Extraer platos, ingredientes declarados, acompañamientos, bebidas y precios si son visibles.
+3. Considerar preferencias, hambre, tolerancias, objetivo nutricional y contexto de alimentación sin impedir comer fuera de la ventana prevista.
+4. Mostrar opciones recomendadas, alternativas con modificaciones y opciones con inconvenientes, en lenguaje neutral. Explicar por qué, posibles sustituciones, salsas aparte, acompañamientos y bebida. No inventar ingredientes ni porciones.
+5. Si se estima energía/proteína, mostrar intervalos y supuestos; indicar ingredientes no confirmados y pedir aclaraciones cuando sean relevantes.
+6. Filtros rápidos: prefiero carne, algo liviano, mucha hambre, darme un gusto, vegetariano, otra página.
+7. Permitir registrar lo elegido; solo contabilizar como consumido tras confirmación. No conservar la foto por defecto.
+
+### Cámara e IA: fotografía de comidas
+
+- Capturar foto antes de comer; opcionalmente foto de sobrantes. Detectar componentes y preparación visibles; preguntar por porción, aceite, salsas, bebidas, ingredientes ocultos y cantidad efectivamente consumida.
+- Devolver estimaciones por alimento y total, con intervalos, supuestos y nivel de confianza cualitativo; permitir editar cualquier resultado antes de guardarlo.
+- Escanear etiquetas nutricionales y ajustar cantidad; guardar alimentos y recetas frecuentes para reducir costos de IA y errores.
+- No asumir que una fotografía permite medir peso o calorías con exactitud. No inventar precisión ni resultados cuando la imagen sea insuficiente.
+- Registrar estado del análisis (pendiente, completado, error) y permitir alternativa manual. Si no hay internet, conservar el registro local y ofrecer reintentar con autorización.
+- No persistir fotografías en servidor por defecto; informar qué datos se envían al proveedor y sus condiciones de retención. El usuario decide si conserva imágenes localmente.
+
+### Bienestar
+
+Registro rápido: hora, hambre física 1–5, ansiedad/impulso 1–5, emoción, contexto, alimentos si se desea, desencadenantes posibles (estrés, fatiga, aburrimiento, restricción, café, alcohol u otros), estrategia utilizada y resultado. Analizar patrones con sueño, horarios y ayuno sin inferir causalidad ni diagnosticar. Usar lenguaje neutral y permitir omitir registros.
+
+### Progreso y balance energético
+
+- Peso, cintura y medidas configurables; fotos de progreso opcionales y privadas; promedio móvil y tendencias semanales/mensuales.
+- Consumo estimado = suma de comidas confirmadas y sus intervalos; indicar registros incompletos.
+- Gasto estimado = energía total de fuente válida o estimación basal más actividad según modelo documentado, sin duplicar actividad incluida en una estimación de gasto total. No sumar energía activa a un total que ya la contiene.
+- Balance = gasto menos consumo. Para rangos: mínimo = gasto mínimo − consumo máximo; máximo = gasto máximo − consumo mínimo. Ejemplo sintético: consumo 2050–2300 kcal, gasto 2550–2750 kcal, déficit estimado 250–700 kcal.
+- Si el intervalo cruza cero, balance indeterminado; si faltan comidas o actividad, declarar cobertura insuficiente. No afirmar déficit real confirmado. Priorizar tendencias de siete días sobre un único día y no sugerir compensaciones.
+- Estimar gasto inicialmente desde perfil y actividad manual; validar fórmula, unidades, supuestos y límites antes de implementar. Sueño y frecuencia cardiaca sirven como contexto, no como calorías adicionales arbitrarias.
+
+## 4. Integración de salud: PWA permanente
+
+### Huawei Health
+
+Es la integración automática prioritaria a investigar. Se propuso Huawei Health Kit mediante API de servidor, autorización OAuth y backend. **No está verificado que este proyecto concreto pueda obtener todos los permisos o métricas:** validar elegibilidad de cuenta/región, condiciones de aprobación, scopes, endpoints, tipos de datos, granularidad, frecuencia, cuotas y términos antes de prometer sincronización automática.
+
+Datos candidatos: peso, pasos, distancia, entrenamientos, energía activa/total si está disponible, sueño, frecuencia cardiaca y composición corporal si existe. Importar manualmente mientras se valida la API. Registrar fuente, identificador, unidad, intervalo temporal, fecha de sincronización y procedencia. Implementar deduplicación e importaciones idempotentes, manejo de revocación y expiración, sincronización manual y automática solo cuando sea viable.
+
+Referencias de partida (revalidar): https://developer.huawei.com/consumer/en/doc/HMS-Guides/service_introduction-0000001050071661/ y https://developer.huawei.com/consumer/en/doc/HMSCore-Guides/server-app-auth-example-0000001071757151/
+
+### Apple Salud
+
+Safari/PWA no ofrece acceso directo a HealthKit. No introducir un componente nativo para resolverlo. Explorar importación de archivos exportados por Apple Salud, registro manual y datos que estén disponibles en Huawei mediante sincronización autorizada. No asumir que Huawei refleja toda la información de Apple ni una dirección concreta de sincronización; verificar en dispositivo. No sumar dos fuentes que registran el mismo evento. Referencia: https://developer.apple.com/documentation/healthkit/
+
+## 5. Arquitectura propuesta (por validar antes de programar)
+
+- Frontend React + TypeScript + Vite, PWA con manifest, service worker y experiencia optimizada para Safari/iPhone; stack propuesto, no decisión irrevocable.
+- Local-first: IndexedDB, esquema versionado, migraciones, persistencia de ayuno, perfil y registros; exportación/importación y recuperación frente a borrado de datos del navegador.
+- Backend mínimo para solicitudes IA con visión y autorización/sincronización Huawei; credenciales y tokens protegidos del lado servidor, autenticación y autorización, validación de archivos, límites de tamaño y frecuencia, control de costos. Nunca exponer claves en el frontend o repositorio.
+- Mantener datos de salud locales cuando sea posible; enviar solo información necesaria y consentida. Cifrado en tránsito y almacenamiento servidor si se usa, política de retención y borrado, respaldos, sin logs con fotos, datos clínicos ni tokens. Evaluar requisitos legales antes de uso por terceros.
+- IA con salida estructurada, esquema validado, separación de instrucciones y texto detectado (los menús y etiquetas son datos no confiables), errores controlados, edición humana antes de registrar.
+- Offline: funciones básicas y datos guardados; análisis IA y sincronización requieren conexión. No prometer tareas de fondo ni notificaciones fiables con PWA cerrada; comprobar limitaciones de iOS. Actualizaciones mediante estrategia de versiones, aviso y recarga controlada; evitar perder registros.
+- Hosting, base de datos servidor, proveedor/modelo IA, autenticación concreta, presupuesto y política de sincronización aún no seleccionados. No asumir que sus servicios son gratuitos. Evitar implementar infraestructura compleja sin necesidad.
+
+Modelo de datos preliminar: Profile, Preferences, FastSession, MealPlan, Recipe, ShoppingItem, MealEntry, FoodEstimate, MenuAnalysis, WellbeingEntry, Measurement, ActivityRecord, DailyBalance, SyncState y Consent. Definir campos, relaciones, IDs, unidades, fechas y reglas de eliminación en el módulo correspondiente; no tratar estos nombres como esquema ya aprobado.
+
+## 6. Hoja de ruta modular
+
+| Módulo | Alcance | Criterio de salida | Estado inicial |
+|---|---|---|---|
+| 0 Fundamentos | Alcance, restricciones, arquitectura, dependencias, privacidad y costos | Documento maestro revisado; preguntas pendientes identificadas | En definición; este README es el respaldo |
+| 1 Perfil y configuración | Datos, objetivos, duración editable, horarios, preferencias, consentimiento | Perfil editable persistente; sin datos reales en código | Pendiente |
+| 2 Ayuno | Hoy, inicio/fin, temporizador, edición, calendario, avisos | Funciona offline, tras cerrar/reabrir y cruzar medianoche | Pendiente |
+| 3 Alimentación | Plan semanal, recetas, registro manual, compras y preparación | Plan editable genera compras; consumo confirmado sin duplicados | Pendiente |
+| 4 Cámara e IA | Comidas, menú, etiquetas, corrección, rangos | Captura y análisis seguros, editable, errores y alternativa manual | Pendiente |
+| 5 Bienestar | Hambre, ansiedad, patrones y estrategias | Registro rápido neutral y revisión de tendencias | Pendiente |
+| 6 Progreso y déficit | Peso/medidas, gasto, consumo, incertidumbre y tendencias | Cálculos probados, cobertura visible, sin duplicar gasto | Pendiente |
+| 7 Huawei Health | Validación API, autorización, importación y deduplicación | Prueba real autorizada o fallback documentado | Pendiente |
+| 8 Plataforma y seguridad | Backend, almacenamiento, privacidad, respaldos y sincronización | Pruebas de seguridad, restauración y control de costos | Pendiente |
+| 9 Publicación y pruebas | iPhone, offline, actualizaciones, auditoría y despliegue | Prueba de instalación y actualización sin pérdida de datos | Pendiente |
+
+El orden es funcional, no una secuencia rígida de dependencias técnicas: la base PWA y almacenamiento se preparan antes del módulo 1; el backend seguro mínimo antes del módulo 4; el contrato de datos de actividad antes del módulo 6; investigar temprano Huawei para evitar bloquear la arquitectura. El módulo 8 consolida seguridad y plataforma, no pospone la seguridad hasta el final. No desarrollar todos los módulos simultáneamente.
+
+## 7. Organización del proyecto y herramientas
+
+Proyecto ChatGPT: Fasting & Nutrition PWA (nombre provisional). Chat 00 — Dirección general: decisiones, estado y coordinación. Chats especializados solo cuando se necesiten: 01 Experiencia y diseño, 02 Perfil y objetivos, 03 Ayuno, 04 Alimentación, 05 Cámara e IA, 06 Progreso y déficit, 07 Huawei Health, 08 Backend y seguridad, 09 PWA y publicación, 10 Pruebas y auditoría. Bienestar se trata como módulo propio dentro de un chat dedicado si hace falta; esta estructura de chats no sustituye la numeración del roadmap.
+
+- ChatGPT: dirección de producto, reglas, criterios de aceptación, especificaciones, prompts y revisión de entregas. No reiniciar descubrimiento en cada chat.
+- Google Stitch: exploración visual, wireframes, variantes y sistema de diseño; entregar brief concreto por pantalla y preservar decisiones aprobadas. No asumir que su código exportado está listo para producción.
+- Codex: implementador principal; inspeccionar repositorio, crear cambios acotados, pruebas, commits y despliegue. No declarar una implementación sin evidencia.
+- Claude: auditor independiente de arquitectura, UX, lógica, accesibilidad, seguridad y código. Entregar hallazgos reproducibles y severidad. Codex corrige; evitar modificaciones concurrentes de una misma rama.
+
+Ciclo por módulo: (1) leer README y estado del repositorio; (2) cerrar únicamente requisitos faltantes y criterios de aceptación; (3) generar brief visual en ChatGPT; (4) usar Stitch si hay UI nueva; (5) aprobar propuesta con el propietario; (6) preparar tarea acotada para Codex; (7) implementar y probar; (8) revisar con Claude cuando corresponda; (9) corregir; (10) actualizar documentación y registrar commit. No marcar completado sin pruebas ni aprobación correspondiente.
+
+## 8. Instrucciones obligatorias de continuidad para asistentes
+
+Antes de responder sobre el proyecto o comenzar un módulo, leer este README desde la rama principal vigente y los documentos de decisión existentes. Si no hay acceso, decirlo y pedir el enlace o copia; no inventar contexto. Consultar archivos y commits reales cuando la pregunta sea sobre implementación.
+
+- Este repositorio es la referencia persistente. Las decisiones explícitas más recientes del propietario tienen prioridad; documentarlas antes de continuar. No sustituir decisiones por inferencias de memoria. Distinguir confirmado, propuesta, pendiente e implementado.
+- Nunca mezclar este producto con otros proyectos del propietario. No cambiar de objetivo, iniciar otro plan ni pedir nuevamente información ya documentada. No repetir cuestionarios de salud si estamos trabajando en un módulo de software.
+- Mantener PWA como restricción no negociable; buscar soluciones web o alternativas manuales ante limitaciones. No proponer migración nativa como ruta futura.
+- Avanzar poco a poco, un módulo activo a la vez. Presentar decisiones pendientes concretas, no abrir todos los chats ni generar código masivo sin alcance aprobado.
+- Conservar alcance ya confirmado: ayuno flexible, alimentación, compras, fotografía de menús y comidas, calorías aproximadas, balance energético, bienestar y datos Huawei/Apple por vías web compatibles.
+- Mantener datos personales fuera del repositorio, ejemplos sintéticos y recomendaciones no punitivas. Validar capacidades de integraciones y APIs con documentación actual antes de implementarlas.
+- Al cerrar cada sesión, registrar qué se decidió, qué cambió, qué falta, pruebas, riesgos y el siguiente paso exacto. No afirmar sincronización, commit, publicación o prueba sin verificarla.
+- Documentos previstos al crecer el proyecto: PRODUCT.md, ROADMAP.md, DECISIONS.md, DATA_MODEL.md, UI_SPEC.md; por ahora este README concentra el trabajo y no se deben fragmentar documentos sin necesidad. Si se crean, enlazarlos y actualizar las referencias sin duplicar versiones contradictorias.
+
+Prompt de reanudación: «Lee primero el README.md vigente del repositorio Fasting y revisa el estado real del código. Continúa desde el módulo activo y el siguiente paso documentado. Respeta las decisiones aprobadas y la restricción PWA permanente. No vuelvas a diseñar el producto desde cero ni mezcles otros proyectos. Indica solo los puntos pendientes y la próxima entrega concreta».
+
+## 9. Punto de reanudación
+
+Módulo activo: 0 — Fundamentos. Alcance funcional ya definido en conversación. Próximo paso: revisar este respaldo con el propietario, fijar únicamente decisiones técnicas imprescindibles y preparar el módulo 1 (perfil/configuración) y los flujos base de Hoy para Stitch. No iniciar un cuestionario general de salud ni rehacer el roadmap. Se propuso comenzar por Hoy como centro de la navegación; el diseño visual no se ha aprobado aún.
+
+Pendientes concretos: nombre definitivo y estilo visual, política de datos/backup y hosting, modelo IA y presupuesto, validación de Huawei Health Kit, alternativa de importación Apple Salud, criterios de aceptación detallados por módulo. No hay evidencia en esta conversación de código, despliegue, integración API ni pantallas Stitch ya implementados.
+
+Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y comidas, balance estimado, Huawei Health, PWA permanente, organización modular y respaldo maestro. Actualizar esta sección al aprobar cambios posteriores.
