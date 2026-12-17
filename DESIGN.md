@@ -1,6 +1,6 @@
 # Ritmo — Sistema de diseño
 
-Versión 1.0 · 2026-12-17 · Dirección visual aprobada (bloque 0.5).
+Versión 1.1 · 2026-12-17 · Dirección visual (0.5) y composición Editorial Calm 2.0 aprobadas.
 Repositorio: Fasting. Nombre de producto provisional: Ritmo. Este documento es la fuente de verdad visual; README.md conserva alcance y decisiones técnicas. Los prototipos de Stitch y el código deben respetarlo. No acredita implementación ni auditoría de accesibilidad.
 
 ## Identidad
@@ -65,7 +65,62 @@ Estados: sin ayuno, ayuno activo, alimentación, objetivo editable, sin datos (n
 Primera entrega: tres variantes coherentes de Hoy dentro de la misma identidad (solo jerarquía y composición, no reabrir marca), y versión oscura correspondiente de la variante recomendada; navegación flotante y componentes reutilizables. Mostrar estados de ayuno activo/sin ayuno, datos ausentes y offline al menos como mini variantes o especificación. No diseñar todos los módulos ni generar implementación final. Usar datos ficticios. Revisar legibilidad y contraste en iPhone, acciones primarias alcanzables, espacios seguros, transparencia y consistencia. Guardar propuesta aprobada y exportaciones disponibles en repo; Codex implementa y prueba, Claude audita. No tratar código exportado como listo para producción.
 Secuencia posterior: bienvenida/perfil; ayuno/historial; alimentación/hidratación; inventario/recetas; cámara/IA; bienestar/digestión; progreso/conexiones; privacidad/IA/respaldo. Reutilizar tokens, componentes y patrón de navegación en futuro Recetario sin compartir información de salud ni diseñar esa segunda app ahora.
 
-## Brief definitivo para Google Stitch — entrega 01
+## Entrega 01 — Editorial Calm 2.0 (composición aprobada)
+
+Aprobación expresa del propietario, 2026-12-17: «Apruebo Editorial Calm 2.0 como composición principal de Ritmo. Conserva los ajustes pendientes y continúa con la validación de componentes y documentación». Se cierra exploración de composición; no se reabre módulo 0. La aprobación visual de dirección no equivale a prueba de renderizado, accesibilidad ni código funcional. Se conserva el brief original como registro histórico.
+
+### Referencia de Stitch
+
+Segunda exportación: `stitch_ritmo_pwa_mobile_interface(1).zip` (9 archivos, 7 HTML y 2 Markdown). Referencias aprobadas: `hoy_editorial_calm_2.0.html` (claro), `hoy_editorial_calm_2.0_modo_oscuro.html` (oscuro), `estados_compactos_y_tokens_sem_nticos.html` (estados). Las tres variaciones originales y el modo oscuro anterior son exploraciones, no especificaciones vigentes. Los Markdown exportados por Stitch siguen siendo referencias de la primera iteración; este DESIGN.md prevalece. Datos ficticios. Copia de los originales en repo pendiente: conservar ZIP y exportaciones sin editarlas bajo docs/design/stitch/entrega-01/ cuando se disponga de transferencia de archivos; no afirmar que ya se subieron.
+
+SHA-256 de referencias originales verificadas localmente:
+- Claro: 2c08503b51d2734d35405789411692a73fddd6789378efc98486d5a490f5b442
+- Oscuro: 0b0451cc3835169fdcf9f611f711504089b33c84ad81a566ccbaa838367bf0c6
+- Estados: dae8927bb47c81097f1106322fff6f8d75d8fff5116b372051c4774940c9f3aa
+
+### Composición definitiva de Hoy
+
+Cabecera (marca, fecha, visibilidad de métricas, notificaciones) → hero de ayuno compacto con indicador circular, inicio y fin previstos, duración editable, finalizar/iniciar, ajustar e historial → cuatro accesos rápidos Comida, Menú, Bebida y Digestión → próxima comida planificada (no consumida hasta confirmar) → hidratación y nutrición en dos columnas cuando haya espacio → actividad y descanso → accesos separados de hambre/ansiedad y peso. Scroll vertical; isla fija de cinco destinos Hoy, Comidas, Progreso, Bienestar y Perfil, sin sexta pestaña. Adaptar columnas a una en anchos estrechos o texto ampliado. Preservar controles manuales aunque las cifras estén ocultas.
+
+### Contrato de componentes (especificación, no código)
+
+| Componente | Contenido y comportamiento esperado |
+|---|---|
+| GlassCard | Superficie al 35% de opacidad en claro, blur 24 px, radios y bordes aprobados; tintes por tema; fallback sólido, sin filtros anidados. |
+| FastingHero / CircularProgress | Estado ayuno activo, ventana de alimentación o sin plan; tiempo real a partir de marcas temporales, inicio, fin previsto, duración editable; porcentaje descriptivo limitado visualmente, sin premio/castigo ni cierre automático. Finalizar siempre disponible; historial y correcciones. |
+| QuickAction | Icono Lucide y etiqueta; Comida (foto/manual), Menú (escaneo/manual), Bebida, Digestión; alternativa manual si IA no disponible. |
+| NextMealCard | Próxima comida planificada, hora si existe, acción de registro con confirmación; sin plan: opción de planificar; no contabilizar hasta confirmar consumo. |
+| MetricCard / HydrationCard | Agua simple separada del total de bebidas, unidades, registro rápido configurable y opción manual; meta opcional. |
+| NutritionCard | Energía, proteína y balance estimados con cobertura e intervalos cuando proceda; ocultar si desactivado; sin datos no equivale a cero. |
+| ActivityCard | Pasos y último sueño, procedencia y ausencia de datos; no afirmar conexión activa sin evidencia. |
+| WellbeingCard | Hambre y ansiedad con acciones separadas, peso editable e independiente; lenguaje neutral. |
+| FloatingNavigation | Cinco destinos fijos, icono y texto, enlace de ruta con aria-current="page" en activo; foco visible, safe area, espacio inferior y teclado; sin cámara como sexta pestaña. |
+| MetricVisibility | Control con nombre accesible y estado persistente; ocultar cifras de peso, nutrición, balance, actividad y otras métricas según preferencias, incluidas cifras de próxima comida; mantener acciones. No equivale a seguridad de datos. |
+| PrimaryButton / SecondaryButton | Acción explícita, estados normal/pulsado/foco/deshabilitado/carga; área táctil 44 x 44 px preferente; no depender solo de color. |
+| StatusIndicator / EmptyState | Confirmado, estimado, no disponible, pendiente, error, conflicto, offline, sin permisos; etiqueta + icono; ofrecer corrección o alternativa manual; sin inventar datos. |
+
+Nombres propuestos de componentes React, no contratos de datos definitivos ni librería implementada. Evitar duplicar lógica de dominio en UI. Los ejemplos compactos incluyen ayuno activo, alimentación, sin plan, Salud sin datos y registros locales pendientes. Añadir carga, error/conflicto, permisos, controles deshabilitados, foco y confirmaciones antes de producción.
+
+### Revisión estática y ajustes obligatorios para Codex
+
+Revisión de HTML/CSS: 21 botones en cada pantalla Hoy declaran altura mínima 44 px o 60 px; cinco destinos y estado seleccionado; mecanismo JS de ocultar métricas presente, sin persistencia; paleta y familias aprobadas; superficie clara 35%, blur 24 px, navegación clara 65% de opacidad; oscuro usa tinte mineral al 42% y navegación 76% de opacidad. Estados usan 38% de opacidad clara. No hay prueba de renderizado/VoiceOver/iPhone ni funcionalidad real de negocio.
+
+- Recuperar jerarquía de tokens aprobada: cronómetro 44–56 px preferente, adaptable desde 36 px solo si la composición lo exige y documentar; texto normal 16 px, etiquetas 12–14 px, botones 15–16 px; wordmark simplificado si espacio insuficiente. Comprobar que la ampliación no produce desbordamiento.
+- Probar cristal oscuro blanco alfa 9–13% según referencia original; conservar 65% de transparencia clara como referencia, incluidos ejemplos de estados; navegación y avisos pueden ser más opacos por legibilidad. Ajustar solo con pruebas.
+- Balance = gasto menos consumo, mostrar «Déficit estimado: …» o «Superávit estimado: …», con intervalo y cobertura o «Datos insuficientes». No convertir automáticamente −310 kcal en déficit sin conocer la convención de la demo; fixture coherente con README. No mostrar calorías de comida planificada como consumidas.
+- Offline: sustituir promesa de sincronización automática por «Guardado en este dispositivo. Pendiente de sincronizar cuando Ritmo esté abierto y tenga conexión». IA con alternativa manual; no prometer ejecución en segundo plano.
+- Sustituir tablist incompleto por navegación semántica de rutas, con enlaces, aria-current y teclado; todos los controles accesibles, nombres diferenciados (p. ej. registrar próxima comida vs registrar consumo), foco visible en ambos temas y estado de cambios anunciado sin ruido.
+- Mantener visibilidad de métricas persistente y coherente en claro/oscuro, incluir próxima comida; estado de cifras ocultas distinto de sin datos. Ajustes granulares según módulo Perfil.
+- Autoalojar fuentes OFL WOFF2 verificadas, instalar dependencias Tailwind/Lucide localmente; no usar CDN ni @latest del prototipo; probar sin conexión. Añadir fallback @supports y control de transparencia/movimiento.
+- Confirmar altura y anchura táctil, scroll, safe areas, teclado, tema automático, contraste real sobre composiciones, zoom, reflow y rendimiento en Safari e iPhone instalado. Probar 320/375/390/430 CSS px como matriz propuesta y ampliación 200%; VoiceOver y navegación teclado. No declarar WCAG AA hasta comprobarlo.
+
+Contraste estático sRGB sobre sólidos: #292B28/#F7F5EF 13,10:1; #65645E/#F7F5EF 5,44:1; #686E63/#F7F5EF 4,82:1; #F0EEE7/#1C201E 14,19:1; #C3BEB3/#333831 6,48:1; #65645E/#D1C4B4 3,47:1 (insuficiente para texto normal). Verificar superficies realmente compuestas; usar texto primario o ajuste local de contraste sin cambiar identidad.
+
+### Cierre y siguiente paso
+
+Exploración cerrada, composición aprobada y componentes revisados estáticamente. Pendientes: transferencia de originales, ajustes menores, prueba de diseño renderizado y accesibilidad en dispositivo, logo/icono definitivo; no hay implementación ni pruebas funcionales acreditadas. Siguiente entrega: brief de bienvenida/perfil/configuración (módulo 1) basado en este sistema y README; después tarea acotada a Codex para base PWA y perfil, seguida de ayuno/Hoy (módulo 2). No iniciar otros módulos ni generar toda la app. Claude audita cuando exista implementación.
+
+## Brief definitivo para Google Stitch — entrega 01 (histórico)
 
 Design the first mobile-first visual delivery for Ritmo, a personal nutrition, habits and wellbeing PWA installed on iPhone via Safari. The repository is Fasting. Use the approved DESIGN.md as the visual source of truth. Do not redesign the brand, build the entire app, or generate production-ready implementation.
 
