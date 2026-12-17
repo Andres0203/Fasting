@@ -1,6 +1,6 @@
 # Ritmo — Sistema de diseño
 
-Versión 1.1 · 2026-12-17 · Dirección visual (0.5) y composición Editorial Calm 2.0 aprobadas.
+Versión 1.2 · 2026-12-17 · Dirección visual (0.5), Editorial Calm 2.0 y entrega 02.1 de perfil/configuración aprobadas.
 Repositorio: Fasting. Nombre de producto provisional: Ritmo. Este documento es la fuente de verdad visual; README.md conserva alcance y decisiones técnicas. Los prototipos de Stitch y el código deben respetarlo. No acredita implementación ni auditoría de accesibilidad.
 
 ## Identidad
@@ -131,3 +131,55 @@ Light palette: ivory #F7F5EF, pearl #E9E7DF, sand #D1C4B4, mineral #C7C8BD, ston
 Design Hoy: brand/date/notifications; flexible fasting hero with elapsed time, editable duration, start and planned end, start/end actions and schedule adjustment; water and total beverages with quick add; nutrition estimates and protein; activity steps and last sleep; quick actions Comida (photo/manual), Menú (restaurant scan), Bebida, Digestión; secondary access to hunger/anxiety and weight. Distinguish confirmed records, estimates and unavailable data. No guilt, mandatory fasting goals or punitive streaks. Allow metrics to be hidden. Bottom floating glass navigation: Hoy, Comidas, Progreso, Bienestar, Perfil. Camera also accessible from Comidas. No sixth tab.
 
 Produce three polished variations of Hoy within this SAME visual system (vary layout and hierarchy only), and a dark-mode counterpart of the recommended variation. Include reusable component examples and semantic design tokens; show active fasting, no active fasting, missing health data and offline/pending sync states as compact state examples. Use fictional Spanish data only. Do not imply live health sync or exact photo-based calories. Preserve mobile scroll and safe-area spacing. Provide the design rationale and exportable design/specification artifacts if supported. Stop after this first delivery for review.
+
+
+## Entrega 02.1 — Módulo 1: bienvenida, perfil y configuración (aprobada)
+
+Aprobación expresa del propietario, 2026-12-17: «Apruebo la entrega visual 02.1 y el cierre del bloque 1.3 de Ritmo. Conserva todas las correcciones pendientes, actualiza README.md y DESIGN.md a v1.2, verifica los commits y prepara la tarea 1.4A para Codex». Exploración visual cerrada; Editorial Calm 2.0, identidad, tokens, navegación y componentes anteriores inalterados. Aprobación de referencia visual, no de código ni accesibilidad probada.
+
+### Referencias
+
+[Brief original](docs/design/stitch/entrega-02/BRIEF.md). Primera exportación: `stitch_ritmo_pwa_mobile_interface 2(1).zip`; referencia vigente: `stitch_ritmo_pwa_mobile_interface(2).zip`, SHA-256 `2c81a4fb18f229d7d3a29d28d83189c75e5b99a6b9b99365450359f8cf96e799`. 28 archivos (26 HTML, 2 Markdown), 19 HTML del módulo 1. Tres huellas de Editorial Calm 2.0 registradas en v1.1 verificadas nuevamente, idénticas. Markdown de Stitch histórico; prevalece este documento. Datos ficticios. Archivar ZIP originales y exportaciones sin modificar en docs/design/stitch/entrega-01/ y entrega-02/ cuando sea posible; no constan subidos. Adjuntar ZIP vigente a Codex si no está en su entorno.
+
+| Referencia | Archivo HTML |
+|---|---|
+| Bienvenida | 01_bienvenida.html y 01_bienvenida_modo_oscuro.html |
+| Objetivos | 02_tus_objetivos.html |
+| Datos iniciales | 03_sobre_ti.html |
+| Tu ritmo | 04_tu_ritmo.html y 04_tu_ritmo_modo_oscuro.html |
+| Privacidad inicial | 05_privacidad_y_consentimiento.html |
+| Resumen | 06_todo_listo.html |
+| Perfil | 07_perfil_principal.html y 07_perfil_principal_modo_oscuro.html |
+| Edición | 08a_editar_datos_personales.html, 08b_editar_objetivos.html |
+| Horarios | 09_ayuno_y_horarios.html |
+| Alimentación | 10_preferencias_alimentarias.html |
+| Salud | 11_salud_y_bienestar.html |
+| Apariencia | 12_apariencia_y_accesibilidad.html |
+| Métricas | 13_visibilidad_de_m_tricas.html |
+| Consentimiento | 14_privacidad_y_consentimiento.html |
+| Componentes | m_dulo_1_componentes_y_estados.html |
+
+### Contrato UX aprobado
+
+- Seis pantallas: Bienvenida → Objetivos (1/4) → Sobre ti (2/4) → Tu ritmo (3/4) → Privacidad (4/4) → Todo listo. Guardado progresivo, omitir opcionales, regresar, revisar, retomar. Después de finalizar, ir a Hoy; isla solo dentro de la app. Configuración local sin sesión obligatoria, Google para acceso remoto cuando disponible.
+- Objetivos múltiples y opcionales, sin preselección; aclarar conflictos de peso mediante elección explícita, incluso decidir después. Ocho objetivos del brief en ambas vistas.
+- Perfil por categorías Personalización, Experiencia, Cuenta y datos; rutas secundarias, Guardar/Cancelar y aviso de cambios sin guardar (guardar, descartar, seguir editando). Salud opcional privada, editable fuera del onboarding; separar gustos de alergias, intolerancias y asociaciones digestivas. Actualizar peso crea registro histórico; cambios de metas/horarios no alteran registros pasados.
+- Modalidades flexible, habitual y sin ayuno; duración editable, 16:8 referencia no obligatoria, presets 12:12 y 14:10. Flexible sin horario fijo; habitual permite cruce de medianoche; desactivado oculta duración y horarios. Configuración no inicia sesiones. No promover ayunos prolongados o compensatorios. Rango personalizado 10–18 h del HTML NO aprobado; definir límites/protecciones antes de validación funcional.
+- Apariencia claro/oscuro/automático, reducción de transparencia y movimiento, preferencias del sistema. Visibilidad granular y control general coherente con Hoy: peso/medidas, calorías, balance, proteína/macros, actividad, hidratación, sueño, rachas (apagadas inicialmente). Cambios inmediatos y persistentes; ocultar no borra ni impide registrar.
+- Consentimientos independientes desactivados inicialmente: sincronización salud/cocina (2), respaldo salud/cocina (2), contexto IA culinario/digestivo (2), conservación fotos comidas/recetas/recibos/progreso (4). Distinguir preferencia local, autorización efectiva, disponibilidad, transferencia, revocación; revocar impide nuevas transferencias cuando exista servicio. No simular integraciones. Diez categorías iniciales no autorizan otros tratamientos.
+
+### Componentes adicionales (especificación, no implementación)
+
+OnboardingLayout, StepIndicator, SettingsGroup, SettingsRow, FormField, SelectionCard, ToggleRow, TimeRangePicker, ConsentCard, ProfileSummary, ConfirmationDialog. Reutilizar GlassCard, PrimaryButton, SecondaryButton, StatusIndicator, EmptyState, MetricVisibility, FloatingNavigation. Estados normal, foco, pulsado, seleccionado, carga, deshabilitado, error, vacío, cambios sin guardar, consentimiento revocado, offline y servicios no disponibles. Semántica HTML, labels persistentes, mensajes accesibles, áreas táctiles preferentes 44×44 CSS px, icono+texto para estado; formularios extensos en ruta propia.
+
+### Correcciones obligatorias de implementación
+
+- P0: eliminar Google Drive de respaldo en 14_privacidad_y_consentimiento.html. Google solo autenticación; Cloudflare R2 privado para respaldos autorizados. Apple Salud vía Atajos y API segura (no acceso HealthKit directo). No mostrar IA autorizada ni servicios conectados sin evidencia. Diez consentimientos iniciales idénticos en onboarding y Perfil; separar dominios, no enviar datos ni guardar fotos por defecto. Servicios no disponibles: estado informativo.
+- P1: fuente única de datos/reglas entre onboarding, resumen y Perfil (Dexie/Zod en 1.4B). Todo listo sin horario fijo en flexible. Calcular fin habitual y día siguiente coherentemente; sin ayuno oculta controles. Duración personalizada requiere definición previa; no adoptar 10–18 h de Stitch. Paridad clara/oscura.
+- P1: 08A recuperar campos omitidos del onboarding (sexo para estimaciones con explicación, fecha de peso y descanso); 08B ocho objetivos y aclaración de incompatibilidades; 09 ocultar horas fijas en flexible; 10 completar opciones y edición de listas, estilo personalizado/vegano y distinguir sin datos de sin alergias declaradas; 11 añadir dificultades de alimentación, frecuencia/horario de hambre y campos opcionales. Eliminar defaults ficticios; sin definir cuando proceda.
+- P1: 14 completar diez permisos, finalidad/destino real, revocación y disponibilidad. No prometer sincronización offline/segundo plano ni respaldo inexistente. Salud aislada de cocina. Perfil muestra recordatorios, conexiones, IA y respaldo no disponibles cuando corresponda.
+- Base visual: conservar transparencia clara 65%, blur 24 px, oscuro blanco alfa 9–13% (referencia 10%), formularios más opacos cuando contraste lo exija (prototipo 52%). Todos los ajustes de Hoy v1.1 vigentes. Sustituir CDN, @latest y fuentes externas por dependencias locales fijadas y OFL WOFF2 verificadas. Sustituir tablist por nav semántica y aria-current. Fallback sólido, reducción global de movimiento/transparencia, safe area, teclado, foco, scroll y contraste real. Probar 320/375/390/430 CSS px, zoom 200%, Safari/iPhone instalado y VoiceOver; no declarar conformidad por inspección estática.
+
+### Validación y traspaso
+
+Revisión estática; no pruebas de renderizado en iPhone, interacción, persistencia, seguridad ni accesibilidad acreditadas. No importar HTML como código de producción. Bloque 1.3 cerrado por aprobación visual; implementación pendiente. Orden: [1.4A base técnica PWA](docs/tasks/1.4A-base-pwa.md); 1.4B modelo y persistencia; 1.4C onboarding; 1.4D Perfil/configuración; 1.5 pruebas/auditoría. No iniciar fases posteriores automáticamente.
