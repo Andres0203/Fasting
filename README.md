@@ -19,6 +19,10 @@ Requisitos aceptados por el propietario:
 - Fotografiar menús de restaurantes y obtener recomendaciones personalizadas sobre qué pedir.
 - Fotografiar alimentos consumidos y estimar calorías diarias; comparar con gasto energético para estimar déficit.
 - Considerar datos de Huawei Health y Apple Salud cuando se puedan obtener de manera compatible con una PWA.
+- Inventario de cocina persistente y editable, con ingreso manual, voz, fotos de alimentos, nevera/despensa, etiquetas, códigos de barras, recibos de supermercado y compras frecuentes.
+- Recetas basadas en todo el inventario o selección múltiple, con política explícita de ingredientes adicionales.
+- Perfil culinario editable que aprende gustos, técnicas, preferencias y valoraciones de preparaciones reales.
+- Seguimiento digestivo personalizado: relacionar comidas, ingredientes, cantidades y contexto con síntomas posteriores, sin atribuir causalidad automáticamente.
 - Desarrollar gradualmente por módulos con ChatGPT, Google Stitch, Codex y Claude.
 
 ## 2. Perfil y personalización
@@ -55,6 +59,40 @@ Propuesta inicial de navegación inferior (pendiente de aprobación visual): Hoy
 - Registro rápido sin pesar obligatoriamente cada alimento; cantidades manuales opcionales y estimaciones de proteína, fibra, carbohidratos, grasas y energía cuando haya evidencia suficiente.
 - Considerar gustos, presupuesto, saciedad, tolerancia digestiva y preparación; no garantizar ausencia de síntomas.
 
+### 03A — Mi cocina: inventario persistente
+
+El usuario mantiene un listado guardado entre sesiones, con alta, edición, eliminación, búsqueda, categorías y selección múltiple. Cantidades, unidades y vencimiento opcionales; disponibilidad habitual configurable. Evitar convertirlo en un ERP.
+
+- 03A.1: inventario persistente y editable, utilizable offline.
+- 03A.2: selección múltiple mediante casillas.
+- 03A.3: política de ingredientes adicionales (ver 03B).
+- 03A.4: actualización de existencias y descuento solo después de confirmar preparación; si la cantidad es desconocida, no descontar automáticamente. Permitir revertir movimientos. Preparar y consumir son eventos distintos.
+- 03A.5: ingreso por texto (individual o listas) y voz; validar compatibilidad de dictado web en iPhone, con alternativa manual.
+- 03A.6: fotografías de productos, compras, nevera y despensa; reconocer lo visible sin inventar cantidades, vencimientos ni productos ocultos.
+- 03A.7: fotografías de recibos de supermercado, incluyendo varias imágenes; OCR/IA extrae artículos, cantidades, unidades, precios, fecha, comercio y descuentos si son legibles; normaliza abreviaturas, separa productos no alimentarios y señala datos ambiguos. No asumir que un producto vendido por kg pesa un kg ni confundir precio unitario con total.
+- 03A.8: etiquetas y códigos de barras; validar disponibilidad, cobertura, licencias y costos de la fuente de productos. Alternativa manual.
+- 03A.9: compras frecuentes e historial de compras y precios.
+- 03A.10: costo estimado por receta y porción, reposición y presupuesto alimentario opcional (propuestas de detalle, no aplicación financiera). Diferenciar costo consumido de precio de envases completos; no inventar precios.
+- 03A.11: detección de duplicados e importaciones idempotentes.
+
+Flujo de entrada asistida: capturar → analizar → mostrar original y propuesta → corregir nombre, cantidad y precio → seleccionar productos → confirmar → aplicar movimientos. Nunca guardar directamente una inferencia de IA. Detectar recibos repetidos y coincidencias de ingredientes; ofrecer sumar o sustituir cantidades, o mantener separado cuando corresponda. Convertir unidades compatibles únicamente; cantidad desconocida no equivale a cero. No descontar al generar recetas. Excluir datos de pago, identificación o fidelización innecesarios del procesamiento de recibos; no conservar imágenes en servidor por defecto.
+
+### 03B — Recetas inteligentes y perfil culinario
+
+Controles independientes para solicitar recetas:
+1. Referencia: inventario completo o selección múltiple de ingredientes.
+2. Política de extras: solo ingredientes de referencia; permitir otros ingredientes del inventario (si se seleccionó un subconjunto); permitir hasta un número configurable de ingredientes externos (ejemplo: dos); permitir externos sin límite. No asumir disponibilidad de aceite, sal, especias u otros básicos; incluirlos explícitamente según la modalidad estricta. No es obligatorio utilizar todos los ingredientes de referencia en cada receta; posibilidad de marcar imprescindibles a validar.
+
+Opciones: porciones, tiempo, equipamiento, presupuesto, estilo, instrucciones naturales, saciedad, tolerancia digestiva y aprovechamiento de alimentos próximos a vencerse. No recomendar productos en mal estado. Cada receta contiene cantidades, pasos, sustituciones, tiempo, dificultad, estimación nutricional, costo si hay datos y consideraciones digestivas. Distinguir disponibles, faltantes e inciertos; enviar faltantes a lista de compras previa confirmación. Validar restricciones y disponibilidad con lógica determinista, no solo instrucciones a IA.
+
+- 03B.1: generador según inventario, selección y política de extras.
+- 03B.2: recetario personal con originales, generadas, favoritas, pendientes, rápidas, económicas, batch cooking y versiones modificadas.
+- 03B.3: perfil culinario persistente, consultable, editable y eliminable: sabores, ingredientes favoritos/rechazados, técnicas, utensilios, complejidad, porciones, presupuesto y rutinas. Enseñanza explícita por texto natural con extracción de preferencias revisables; distinguir inferencias de preferencias declaradas, sin sobrescribir estas últimas.
+- 03B.4: valorar sabor (1–5), saciedad, volvería a preparar (sí/con cambios/no), modificaciones y observaciones. Acciones me gusta/no me gusta, más como esta, modificar y evitar ingrediente. Aprender de preparaciones confirmadas, no de recetas meramente generadas.
+- 03B.5: integrar nutrición y tolerancia digestiva, manteniendo separadas las preferencias de sabor, saciedad y síntomas.
+
+Preservar versiones de recetas realmente consumidas. No entrenar un modelo propio inicialmente: guardar historial y preferencias estructuradas, recuperar contexto pertinente para la IA y permitir corregir o borrar lo aprendido. Compartir perfil culinario y digestivo con recomendaciones de menú y planificador semanal.
+
 ### Cámara e IA: análisis de menú
 
 1. Capturar o cargar una o varias páginas del menú; permitir añadir páginas y corregir texto ilegible.
@@ -77,6 +115,20 @@ Propuesta inicial de navegación inferior (pendiente de aprobación visual): Hoy
 ### Bienestar
 
 Registro rápido: hora, hambre física 1–5, ansiedad/impulso 1–5, emoción, contexto, alimentos si se desea, desencadenantes posibles (estrés, fatiga, aburrimiento, restricción, café, alcohol u otros), estrategia utilizada y resultado. Analizar patrones con sueño, horarios y ayuno sin inferir causalidad ni diagnosticar. Usar lenguaje neutral y permitir omitir registros.
+
+### 05B — Salud digestiva y colon irritable
+
+Módulo independiente de primera versión. Objetivo: reconocer asociaciones personalizadas y mejorar decisiones alimentarias; no diagnosticar ni garantizar tolerancia.
+
+- Vincular cada comida confirmada con ingredientes, porciones estimadas, preparación, condimentos, salsas, grasas y hora. Preservar versión histórica incluso si se edita la receta.
+- Evaluación posterior editable: sin molestias, leves, moderadas, intensas o pendiente/no evaluada. Permitir múltiples observaciones varias horas después o al día siguiente. Pendiente no equivale a buena tolerancia. Recordatorios opcionales sujetos a capacidades PWA.
+- Síntomas multiselección: distensión, gases, dolor abdominal, diarrea, estreñimiento, urgencia intestinal, náuseas y reflujo (distinguir síntoma digestivo superior). Intensidad 0–10, inicio, duración y notas. Permitir síntomas independientes de una comida concreta; deposiciones, frecuencia y escala de Bristol 1–7 opcional.
+- Contexto: comidas anteriores, combinaciones, cantidades, preparación, ayuno, sueño, estrés y actividad. No atribuir automáticamente síntomas a la última comida.
+- Historial por fecha, comida, ingrediente, preparación y síntoma; tendencias semanales/mensuales de días evaluados, intensidad, frecuencia y datos faltantes. Informe exportable para consulta gastroenterológica; PDF como formato propuesto.
+- Motor estadístico reproducible: exposiciones evaluadas, episodios asociados, comparación con exposiciones sin síntomas y periodos comparables, ventanas temporales, cantidades, ingredientes concurrentes y posibles factores de confusión. Mostrar numerador, denominador, cobertura e incertidumbre; con pocos datos indicar evidencia insuficiente. No interpretar asociación como causalidad ni porcentaje como probabilidad clínica.
+- IA interpreta resultados estructurados y explica hipótesis (porción, crudo/cocido, combinaciones, sueño, estrés); no sustituye cálculos ni inventa evidencia. Diferenciar tolerancia histórica favorable, asociación observada, evidencia insuficiente e ingrediente desconocido.
+- Aplicar historial a recetas, planificación y menús: explicar motivos, alternativas y posibles ingredientes ocultos; no etiquetar alimentos definitivamente como seguros/peligrosos. No eliminar alimentos automáticamente ni recomendar dietas restrictivas, pruebas de reexposición o FODMAP permanentes. Validar fuentes y licencias de información FODMAP, considerando porción. Síntomas persistentes, intensos o señales de alarma requieren valoración médica.
+- Datos sensibles: consentimiento, minimización de contexto enviado a IA, exportación y eliminación, sin logs clínicos ni datos reales en GitHub.
 
 ### Progreso y balance energético
 
@@ -107,11 +159,11 @@ Safari/PWA no ofrece acceso directo a HealthKit. No introducir un componente nat
 - Local-first: IndexedDB, esquema versionado, migraciones, persistencia de ayuno, perfil y registros; exportación/importación y recuperación frente a borrado de datos del navegador.
 - Backend mínimo para solicitudes IA con visión y autorización/sincronización Huawei; credenciales y tokens protegidos del lado servidor, autenticación y autorización, validación de archivos, límites de tamaño y frecuencia, control de costos. Nunca exponer claves en el frontend o repositorio.
 - Mantener datos de salud locales cuando sea posible; enviar solo información necesaria y consentida. Cifrado en tránsito y almacenamiento servidor si se usa, política de retención y borrado, respaldos, sin logs con fotos, datos clínicos ni tokens. Evaluar requisitos legales antes de uso por terceros.
-- IA con salida estructurada, esquema validado, separación de instrucciones y texto detectado (los menús y etiquetas son datos no confiables), errores controlados, edición humana antes de registrar.
+- IA con salida estructurada, esquema validado, separación de instrucciones y texto detectado (los menús, etiquetas, recibos y textos extraídos son datos no confiables), errores controlados, edición humana antes de registrar.
 - Offline: funciones básicas y datos guardados; análisis IA y sincronización requieren conexión. No prometer tareas de fondo ni notificaciones fiables con PWA cerrada; comprobar limitaciones de iOS. Actualizaciones mediante estrategia de versiones, aviso y recarga controlada; evitar perder registros.
 - Hosting, base de datos servidor, proveedor/modelo IA, autenticación concreta, presupuesto y política de sincronización aún no seleccionados. No asumir que sus servicios son gratuitos. Evitar implementar infraestructura compleja sin necesidad.
 
-Modelo de datos preliminar: Profile, Preferences, FastSession, MealPlan, Recipe, ShoppingItem, MealEntry, FoodEstimate, MenuAnalysis, WellbeingEntry, Measurement, ActivityRecord, DailyBalance, SyncState y Consent. Definir campos, relaciones, IDs, unidades, fechas y reglas de eliminación en el módulo correspondiente; no tratar estos nombres como esquema ya aprobado.
+Modelo de datos preliminar: Profile, Preferences, FastSession, MealPlan, Recipe, ShoppingItem, MealEntry, FoodEstimate, MenuAnalysis, WellbeingEntry, Measurement, ActivityRecord, DailyBalance, SyncState, Consent, CulinaryProfile, Ingredient, InventoryItem, InventoryMovement, ReceiptImport, PurchaseLine, RecipeVersion, RecipeFeedback, MealPreparation, DigestiveObservation, BowelMovement y FoodAssociationSummary. Separar inventario, compra, preparación, consumo y observaciones posteriores. Definir campos, relaciones, IDs, unidades, fechas y reglas de eliminación en el módulo correspondiente; no tratar estos nombres como esquema ya aprobado.
 
 ## 6. Hoja de ruta modular
 
@@ -121,14 +173,17 @@ Modelo de datos preliminar: Profile, Preferences, FastSession, MealPlan, Recipe,
 | 1 Perfil y configuración | Datos, objetivos, duración editable, horarios, preferencias, consentimiento | Perfil editable persistente; sin datos reales en código | Pendiente |
 | 2 Ayuno | Hoy, inicio/fin, temporizador, edición, calendario, avisos | Funciona offline, tras cerrar/reabrir y cruzar medianoche | Pendiente |
 | 3 Alimentación | Plan semanal, recetas, registro manual, compras y preparación | Plan editable genera compras; consumo confirmado sin duplicados | Pendiente |
+| 03A Inventario | Listado, selección, entradas multimodales, recibos y precios | CRUD offline, revisión antes de importar, deduplicación y movimientos reversibles | Pendiente |
+| 03B Recetas y perfil culinario | Generación con restricciones, recetario, preferencias y valoraciones | Validar ingredientes, faltantes visibles, preferencias editables y versiones | Pendiente |
 | 4 Cámara e IA | Comidas, menú, etiquetas, corrección, rangos | Captura y análisis seguros, editable, errores y alternativa manual | Pendiente |
 | 5 Bienestar | Hambre, ansiedad, patrones y estrategias | Registro rápido neutral y revisión de tendencias | Pendiente |
+| 05B Salud digestiva | Síntomas, tolerancia, deposiciones, asociaciones y recomendaciones | Evaluación posterior, datos faltantes diferenciados, asociaciones reproducibles sin causalidad, integración con recetas y menús | Pendiente |
 | 6 Progreso y déficit | Peso/medidas, gasto, consumo, incertidumbre y tendencias | Cálculos probados, cobertura visible, sin duplicar gasto | Pendiente |
 | 7 Huawei Health | Validación API, autorización, importación y deduplicación | Prueba real autorizada o fallback documentado | Pendiente |
 | 8 Plataforma y seguridad | Backend, almacenamiento, privacidad, respaldos y sincronización | Pruebas de seguridad, restauración y control de costos | Pendiente |
 | 9 Publicación y pruebas | iPhone, offline, actualizaciones, auditoría y despliegue | Prueba de instalación y actualización sin pérdida de datos | Pendiente |
 
-El orden es funcional, no una secuencia rígida de dependencias técnicas: la base PWA y almacenamiento se preparan antes del módulo 1; el backend seguro mínimo antes del módulo 4; el contrato de datos de actividad antes del módulo 6; investigar temprano Huawei para evitar bloquear la arquitectura. El módulo 8 consolida seguridad y plataforma, no pospone la seguridad hasta el final. No desarrollar todos los módulos simultáneamente.
+El orden es funcional, no una secuencia rígida de dependencias técnicas: la base PWA y almacenamiento se preparan antes del módulo 1; el backend seguro mínimo antes de cualquier IA, incluidos 03A/03B; preparar contratos de ingredientes, recetas y observaciones digestivas desde módulo 3 para preservar historial; el contrato de datos de actividad antes del módulo 6; investigar temprano Huawei para evitar bloquear la arquitectura. El módulo 8 consolida seguridad y plataforma, no pospone la seguridad hasta el final. No desarrollar todos los módulos simultáneamente.
 
 ## 7. Organización del proyecto y herramientas
 
@@ -149,7 +204,7 @@ Antes de responder sobre el proyecto o comenzar un módulo, leer este README des
 - Nunca mezclar este producto con otros proyectos del propietario. No cambiar de objetivo, iniciar otro plan ni pedir nuevamente información ya documentada. No repetir cuestionarios de salud si estamos trabajando en un módulo de software.
 - Mantener PWA como restricción no negociable; buscar soluciones web o alternativas manuales ante limitaciones. No proponer migración nativa como ruta futura.
 - Avanzar poco a poco, un módulo activo a la vez. Presentar decisiones pendientes concretas, no abrir todos los chats ni generar código masivo sin alcance aprobado.
-- Conservar alcance ya confirmado: ayuno flexible, alimentación, compras, fotografía de menús y comidas, calorías aproximadas, balance energético, bienestar y datos Huawei/Apple por vías web compatibles.
+- Conservar alcance ya confirmado: ayuno flexible, alimentación, compras, fotografía de menús y comidas, calorías aproximadas, balance energético, bienestar, salud digestiva, inventario persistente y multimodal con recibos, recetas con selección y restricciones, perfil culinario editable y datos Huawei/Apple por vías web compatibles.
 - Mantener datos personales fuera del repositorio, ejemplos sintéticos y recomendaciones no punitivas. Validar capacidades de integraciones y APIs con documentación actual antes de implementarlas.
 - Al cerrar cada sesión, registrar qué se decidió, qué cambió, qué falta, pruebas, riesgos y el siguiente paso exacto. No afirmar sincronización, commit, publicación o prueba sin verificarla.
 - Documentos previstos al crecer el proyecto: PRODUCT.md, ROADMAP.md, DECISIONS.md, DATA_MODEL.md, UI_SPEC.md; por ahora este README concentra el trabajo y no se deben fragmentar documentos sin necesidad. Si se crean, enlazarlos y actualizar las referencias sin duplicar versiones contradictorias.
@@ -158,8 +213,8 @@ Prompt de reanudación: «Lee primero el README.md vigente del repositorio Fasti
 
 ## 9. Punto de reanudación
 
-Módulo activo: 0 — Fundamentos. Alcance funcional ya definido en conversación. Próximo paso: revisar este respaldo con el propietario, fijar únicamente decisiones técnicas imprescindibles y preparar el módulo 1 (perfil/configuración) y los flujos base de Hoy para Stitch. No iniciar un cuestionario general de salud ni rehacer el roadmap. Se propuso comenzar por Hoy como centro de la navegación; el diseño visual no se ha aprobado aún.
+Módulo activo: 0 — Fundamentos. Alcance funcional ampliado y consolidado. Próximo paso: 0.1 elegir stack tecnológico y arquitectura PWA; 0.2 almacenamiento, sincronización y privacidad; 0.3 proveedor de IA y costos; 0.4 viabilidad Huawei; 0.5 identidad visual y directrices Stitch. Después cerrar módulo 0 y preparar módulo 1 y flujos base de Hoy. React/TypeScript/Vite e IndexedDB son propuestas; Cloudflare Workers/Pages y D1 o Supabase son alternativas pendientes, no decisiones aprobadas. No iniciar un cuestionario general de salud ni rehacer el roadmap. Se propuso comenzar por Hoy como centro de la navegación; el diseño visual no se ha aprobado aún.
 
 Pendientes concretos: nombre definitivo y estilo visual, política de datos/backup y hosting, modelo IA y presupuesto, validación de Huawei Health Kit, alternativa de importación Apple Salud, criterios de aceptación detallados por módulo. No hay evidencia en esta conversación de código, despliegue, integración API ni pantallas Stitch ya implementados.
 
-Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y comidas, balance estimado, Huawei Health, PWA permanente, organización modular y respaldo maestro. Actualizar esta sección al aprobar cambios posteriores.
+Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y comidas, balance estimado, Huawei Health, PWA permanente, organización modular y respaldo maestro. 2026-12-16 — ampliación: 03A inventario editable y multimodal (incluye recibos), 03B recetas según selección y extras, aprendizaje culinario, 05B salud digestiva y asociaciones. Se conserva numeración previa. Detalles opcionales de costos, PDF y umbrales estadísticos pendientes de especificación. No hay implementación acreditada. Actualizar esta sección al aprobar cambios posteriores.
