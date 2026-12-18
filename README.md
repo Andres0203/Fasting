@@ -2,7 +2,7 @@
 
 **Documento maestro de continuidad — v1.2 · 2026-12-17**
 
-Estado: módulo 0 cerrado en planificación; Editorial Calm 2.0 aprobada como composición principal de Hoy y componentes revisados estáticamente; módulos 1.1–1.3 aprobados/cerrados en diseño; entrega 02.1 aprobada; base PWA 1.4A y correcciones 1.4A.1 aprobadas e integradas; 1.4B.1 aprobada; 1.4B.2 implementada y pendiente de revisión. Ritmo es el nombre de producto provisional; Fasting sigue siendo el nombre del repositorio. Los resultados de la base técnica y los comandos de desarrollo están en el registro de 1.4A. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
+Estado: módulo 0 cerrado en planificación; Editorial Calm 2.0 aprobada como composición principal de Hoy y componentes revisados estáticamente; módulos 1.1–1.3 aprobados/cerrados en diseño; entrega 02.1 aprobada; base PWA 1.4A y correcciones 1.4A.1 aprobadas e integradas; 1.4B.1 aprobada; 1.4B.2 aprobada e integrada; D06–D17 aprobadas; 1.4B.3A preparada. Ritmo es el nombre de producto provisional; Fasting sigue siendo el nombre del repositorio. Los resultados de la base técnica y los comandos de desarrollo están en el registro de 1.4A. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
 
 ## Desarrollo de la base PWA
 
@@ -344,3 +344,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 2026-12-18 — PR #1 fusionado por squash (6a152e3cd47afe1e1b5aa2e1bb6b51029b99cef9). 1.4A/1.4A.1 cerradas; pruebas iPhone y auditoría integral pendientes. Propietario aprueba B.1–B.8 y D01–D05, incluido rango de ayuno 10–16 h en pasos de 30 min (prevalece sobre rango pendiente de DESIGN v1.2). [Contrato 1.4B.1](docs/data/1.4B.1-contract.md). Orden: 1.4B.2 preparación técnica, 1.4B.3 Dexie/Zod, 1.4B.4 persistencia/migraciones/recuperación, 1.4B.5 auditoría. [Tarea 1.4B.2](docs/tasks/1.4B.2-persistence-readiness.md) preparada, no ejecutada. No despliegue.
 
 **1.4B.2 — Preparación técnica.** [Protocolo de actualización, pruebas y límites](docs/tasks/1.4B.2-persistence-readiness.md#implementación) disponibles para revisión. El escenario sintético de ediciones se puede abrir en `/demo?edicion=1`. 1.4B.3 sigue pendiente.
+
+
+2026-12-18 — PR #2 integrado por squash (6b2cf65421e1d269c865e9e6cec371bc27a629e9). 1.4B.2 cerrada; WebKit/Safari/iPhone pendientes. D06–D17 aprobadas y consolidadas en [contrato de datos](docs/data/1.4B.1-contract.md). Siguiente [1.4B.3A](docs/tasks/1.4B.3A-domain-contracts.md): dependencias, esquemas, tipos y pruebas, sin abrir bases. Después 3B repositorios, 3C CRUD/pruebas, 4 migraciones/borradores/recuperación, 5 auditoría. Borradores recuperables obligatorios antes de formularios reales. No despliegue.
