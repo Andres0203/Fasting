@@ -2,7 +2,18 @@
 
 **Documento maestro de continuidad — v1.2 · 2026-12-17**
 
-Estado: módulo 0 cerrado en planificación; Editorial Calm 2.0 aprobada como composición principal de Hoy y componentes revisados estáticamente; módulos 1.1–1.3 aprobados/cerrados en diseño; entrega 02.1 aprobada; tarea Codex 1.4A (base PWA) preparada, no ejecutada. Ritmo es el nombre de producto provisional; Fasting sigue siendo el nombre del repositorio. Este documento registra decisiones de producto, propuestas técnicas y pendientes; no acredita que exista código implementado. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
+Estado: módulo 0 cerrado en planificación; Editorial Calm 2.0 aprobada como composición principal de Hoy y componentes revisados estáticamente; módulos 1.1–1.3 aprobados/cerrados en diseño; entrega 02.1 aprobada; base PWA 1.4A implementada y pendiente de revisión. Ritmo es el nombre de producto provisional; Fasting sigue siendo el nombre del repositorio. Los resultados de la base técnica y los comandos de desarrollo están en el registro de 1.4A. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
+
+## Desarrollo de la base PWA
+
+Desde la raíz del repositorio con Node 24.22.3 (`nvm use` si está disponible):
+
+```bash
+npm ci
+npm run dev
+```
+
+Las cinco rutas muestran estados de preparación. Abre `/demo` para revisar los componentes y probar los temas y las opciones de accesibilidad durante la visita. Para comprobar offline y el manifest, ejecuta `npm run build` y luego `npm run preview`. El service worker se registra con el build servido desde localhost o HTTPS. Consulta las pruebas, las licencias y las limitaciones en [1.4A — Base técnica PWA](docs/tasks/1.4A-base-pwa.md#registro-de-implementación).
 
 ## 1. Propósito y alcance confirmado
 
@@ -268,7 +279,7 @@ Ritmo como nombre provisional del producto; conservar repositorio Fasting. Direc
 | Módulo | Alcance | Criterio de salida | Estado inicial |
 |---|---|---|---|
 | 0 Fundamentos | Alcance, arquitectura, privacidad, costos, integraciones y diseño | Bloques 0.1–0.5 aprobados, README y DESIGN.md actualizados; riesgos técnicos identificados | Cerrado en planificación; implementación pendiente |
-| 1 Perfil y configuración | Datos, objetivos, duración editable, horarios, preferencias, consentimiento | Perfil editable persistente; sin datos reales en código | 1.1–1.3 cerrados en diseño; 1.4A preparada, implementación pendiente |
+| 1 Perfil y configuración | Datos, objetivos, duración editable, horarios, preferencias, consentimiento | Perfil editable persistente; sin datos reales en código | 1.1–1.3 cerrados en diseño; 1.4A implementada, pendiente de revisión |
 | 2 Ayuno | Hoy, inicio/fin, temporizador, edición, calendario, avisos | Funciona offline, tras cerrar/reabrir y cruzar medianoche | Pendiente |
 | 3 Alimentación | Plan semanal, recetas, registro manual, compras y preparación | Plan editable genera compras; consumo confirmado sin duplicados | Pendiente |
 | 03A Inventario | Listado, selección, entradas multimodales, recibos y precios | CRUD offline, revisión antes de importar, deduplicación y movimientos reversibles | Pendiente |
@@ -313,7 +324,7 @@ Prompt de reanudación: «Lee primero el README.md vigente del repositorio Fasti
 
 ## 9. Punto de reanudación
 
-Módulo 0 — Fundamentos: cerrado en planificación. Bloques 0.1–0.5 aprobados; hidratación 03C y futuro Recetario preservados. Fase 01 — Experiencia y diseño: primera y segunda entregas Stitch recibidas, Editorial Calm 2.0 aprobada expresamente el 2026-12-17 como composición principal en claro/oscuro; exploración de variantes cerrada. Componentes y navegación revisados estáticamente; especificación y ajustes obligatorios en DESIGN.md v1.1. Módulo 1.1 aprobado: ocho decisiones UX. Brief 1.2 y entrega visual 02.1 completados; 1.3 cerrado por aprobación expresa. [DESIGN.md v1.2](DESIGN.md) conserva referencias, contrato UX y correcciones obligatorias. Siguiente paso exacto: ejecutar exclusivamente [1.4A — Base técnica PWA](docs/tasks/1.4A-base-pwa.md) en Codex, revisar evidencias antes de 1.4B modelo/persistencia, 1.4C onboarding, 1.4D Perfil y 1.5 pruebas/auditoría. No iniciar módulo 2 todavía. No reabrir identidad ni stack, ni iniciar cuestionario de salud.
+Módulo 0 — Fundamentos: cerrado en planificación. Bloques 0.1–0.5 aprobados; hidratación 03C y futuro Recetario preservados. Fase 01 — Experiencia y diseño: primera y segunda entregas Stitch recibidas, Editorial Calm 2.0 aprobada expresamente el 2026-12-17 como composición principal en claro/oscuro; exploración de variantes cerrada. Componentes y navegación revisados estáticamente; especificación y ajustes obligatorios en DESIGN.md v1.1. Módulo 1.1 aprobado: ocho decisiones UX. Brief 1.2 y entrega visual 02.1 completados; 1.3 cerrado por aprobación expresa. [DESIGN.md v1.2](DESIGN.md) conserva referencias, contrato UX y correcciones obligatorias. Revisar las evidencias de [1.4A — Base técnica PWA](docs/tasks/1.4A-base-pwa.md) antes de autorizar 1.4B modelo/persistencia, 1.4C onboarding, 1.4D Perfil y 1.5 pruebas/auditoría. No iniciar módulo 2 todavía. No reabrir identidad ni stack, ni iniciar cuestionario de salud.
 
 Pendientes concretos: archivar exportaciones originales de Stitch en repo (ZIP recibido y referencias con SHA-256 en DESIGN.md), aplicar ajustes documentados a Editorial Calm 2.0, activos de marca finales y disponibilidad del nombre comercial, pruebas de renderizado, contraste y rendimiento en iPhone, especificación y pruebas de seguridad, cifrado, autenticación y restauración, validación de modelos IA, costos y privacidad, prueba de Atajos en iPhone, permisos y categorías reales Huawei/Apple, formatos de importación y eventual autorización Huawei Health Kit, criterios de aceptación detallados por módulo. Los HTML de Stitch son prototipos; no hay evidencia de código funcional, despliegue ni integración API.
 
@@ -324,3 +335,7 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 2026-12-17 — módulo 1.1: el propietario aprueba expresamente las ocho decisiones: (1) configuración de seis pantallas, guardado progresivo y reanudación; (2) configuración local sin sesión obligatoria, Google para acceso autenticado/servicios remotos; (3) objetivos múltiples y opcionales; (4) ayuno flexible, habitual o desactivado, duración editable; (5) Perfil como centro de categorías; (6) datos de salud opcionales y editables fuera de la configuración inicial; (7) consentimientos independientes desactivados inicialmente; (8) visibilidad granular de métricas y control general desde Hoy. Se preservan DESIGN.md v1.1, Editorial Calm 2.0 y todas las decisiones del módulo 0. Módulo 1.2: brief de entrega 02 preparado en [docs/design/stitch/entrega-02/BRIEF.md](docs/design/stitch/entrega-02/BRIEF.md). Pendiente generar prototipos, revisar exportaciones y obtener aprobación visual. No hay implementación ni pruebas acreditadas. No iniciar Codex ni otros módulos todavía.
 
 2026-12-17 — módulo 1.3: el propietario aprueba entrega visual 02.1, cierra exploración de perfil/configuración y conserva todas las correcciones pendientes. DESIGN.md v1.2 registra referencias de ZIP, campos/estados, P0 privacidad (R2 privado, no Google Drive; Apple Salud vía Atajos; diez autorizaciones desactivadas), P1 coherencia de perfil/ayuno y ajustes técnicos/accesibilidad; no se acepta el rango personalizado 10–18 h del prototipo sin decisión posterior. Se conserva Editorial Calm 2.0 y arquitectura aprobada. Tarea [1.4A base PWA](docs/tasks/1.4A-base-pwa.md) preparada y no ejecutada; alcance: shell, tokens, componentes base, manifest/SW, dependencias locales y pruebas, sin modelo de dominio, onboarding ni servicios remotos. Pendientes: archivar originales, renderizado y pruebas iPhone, activos definitivos, validar seguridad antes de datos reales, ejecutar y revisar 1.4A. No hay implementación, despliegue ni pruebas funcionales acreditadas. No avanzar automáticamente a 1.4B ni a otros módulos.
+
+**1.4A — Base técnica PWA.** Implementación local disponible para revisión del propietario y Claude. La validación en Chromium y las comprobaciones pendientes en Safari, iPhone y VoiceOver están registradas en la tarea.
+
+**1.4A.1 — Auditoría independiente.** Las correcciones de tema global, reflow y contraste reproducible se detallan junto a la deuda técnica de preparación para 1.4B. [Registro de 1.4A.1](docs/tasks/1.4A-base-pwa.md#14a1--correcciones-de-la-auditoría-independiente).
