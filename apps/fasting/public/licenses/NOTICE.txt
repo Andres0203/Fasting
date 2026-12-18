@@ -1,0 +1,3 @@
+Ritmo autoaloja los subconjuntos latinos WOFF2 de Jost y Sacramento, distribuidos
+por Fontsource (5.3.1). Los avisos de autoría y las licencias completas se
+incluyen en Jost-OFL.txt y Sacramento-OFL.txt.

@@ -1,0 +1,236 @@
+@import "tailwindcss";
+@source "../../../packages/shared-ui";
+
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/jost/files/jost-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Jost;
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/jost/files/jost-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Sacramento;
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("@fontsource/sacramento/files/sacramento-latin-400-normal.woff2") format("woff2");
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-background-secondary: var(--background-secondary);
+  --color-ambient-sand: var(--ambient-sand);
+  --color-ambient-mineral: var(--ambient-mineral);
+  --color-accent: var(--accent);
+  --color-content: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --font-sans: Jost, system-ui, sans-serif;
+}
+
+@custom-variant dark-shell {
+  &[data-theme="dark"] { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &[data-theme="auto"] { @slot; }
+  }
+}
+
+.shell {
+  color-scheme: light;
+  --background: #F7F5EF;
+  --background-secondary: #E9E7DF;
+  --ambient-sand: #D1C4B4;
+  --ambient-mineral: #C7C8BD;
+  --accent: #686E63;
+  --text-primary: #292B28;
+  --text-secondary: #65645E;
+  --glass-fill: rgb(255 255 255 / 35%);
+  --island-fill: rgb(247 245 239 / 85%);
+  --glass-edge: rgb(255 255 255 / 85%);
+  --shadow: rgb(41 43 40 / 10%);
+
+  @variant dark-shell {
+    color-scheme: dark;
+    --background: #1C201E;
+    --background-secondary: #333831;
+    --ambient-sand: #51483D;
+    --ambient-mineral: #62675C;
+    --accent: #C2C8B8;
+    --text-primary: #F0EEE7;
+    --text-secondary: #C3BEB3;
+    --glass-fill: rgb(255 255 255 / 10%);
+    --island-fill: rgb(28 32 30 / 88%);
+    --glass-edge: rgb(240 238 231 / 19%);
+    --shadow: rgb(0 0 0 / 25%);
+  }
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  color: var(--text-primary);
+  background:
+    radial-gradient(ellipse at 0 25%, var(--ambient-sand), transparent 44%),
+    radial-gradient(ellipse at 100% 75%, var(--ambient-mineral), transparent 44%),
+    linear-gradient(var(--background), var(--background-secondary));
+  overflow-wrap: anywhere;
+}
+
+.brand {
+  display: grid;
+  place-items: center;
+  color: var(--text-primary);
+}
+
+.brand span { grid-area: 1 / 1; }
+.brand span:first-child { font-size: 2.5rem; letter-spacing: .22em; opacity: .16; }
+.brand span:last-child { font: 400 3.25rem / 1.35 Sacramento, cursive; }
+
+main { width: min(100%, 34rem); flex: 1; }
+h1 { font-size: 2rem; font-weight: 500; line-height: 1.15; }
+h2 { font-size: 1.375rem; font-weight: 500; line-height: 1.25; }
+
+.glass {
+  background-color: var(--background-secondary);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 12px 32px var(--shadow), inset 0 1px var(--glass-edge);
+}
+
+@supports (backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px)) {
+  .glass {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+
+  .island.glass { background-color: var(--island-fill); }
+}
+
+[data-solid="true"] .glass {
+  background-color: var(--background-secondary);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell .glass {
+    background-color: var(--background-secondary);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.card, .update-notice { border-radius: 1.5rem; padding: 1rem; }
+.update-notice { background: var(--background); }
+.status { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; }
+
+.button, .choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  font-weight: 500;
+}
+
+.button { cursor: pointer; }
+.button-primary { background: var(--text-primary); color: var(--background); }
+.button-secondary, .choice { background: var(--background); }
+.button:disabled { cursor: default; opacity: .62; }
+.button:active:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; }
+.choice { cursor: pointer; justify-content: flex-start; }
+.choice input { appearance: auto; accent-color: var(--accent); flex: none; }
+.choice:focus-within { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+.island {
+  position: sticky;
+  bottom: max(.75rem, env(safe-area-inset-bottom));
+  z-index: 1;
+  width: min(100%, 34rem);
+  padding: .25rem;
+  border-radius: 1.25rem;
+}
+
+.island ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  justify-content: center;
+}
+
+.island li { flex: 1 0 auto; }
+
+.island a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .125rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .125rem;
+  border-radius: 1rem;
+  font-size: .75rem;
+}
+
+.island a[aria-current="page"] {
+  background: var(--background);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
+
+:focus-visible {
+  outline: 2px solid var(--text-primary, #292B28);
+  outline-offset: 2px;
+}
+
+html { scroll-padding-block-end: 8rem; }
+
+.skip-link {
+  position: absolute;
+  z-index: 2;
+  top: max(.5rem, env(safe-area-inset-top));
+  left: max(.5rem, env(safe-area-inset-left));
+  padding: .75rem;
+  background: var(--background);
+  border-radius: .5rem;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus { transform: none; }
+
+/* Let the island follow the content when the keyboard leaves little vertical room. */
+@media (max-height: 26rem) {
+  .island { position: static; }
+}
+
+[data-quiet="true"] *, [data-quiet="true"] *::before, [data-quiet="true"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
