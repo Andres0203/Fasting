@@ -2,7 +2,7 @@ import {
   CircleAlert, CircleCheck, Clock, HelpCircle, Info, LoaderCircle,
   Lock, WifiOff, type LucideIcon,
 } from 'lucide-react'
-import type { ComponentPropsWithoutRef, ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, MouseEventHandler, ReactNode } from 'react'
 
 type CardProps = ComponentPropsWithoutRef<'section'>
 
@@ -67,16 +67,17 @@ export function EmptyState({ title, children, action }: {
   )
 }
 
-export function FloatingNavigation({ items, currentPath }: {
+export function FloatingNavigation({ items, currentPath, onNavigate }: {
   items: readonly { href: string; label: string; icon: LucideIcon }[]
   currentPath: string
+  onNavigate?: MouseEventHandler<HTMLAnchorElement>
 }) {
   return (
     <nav aria-label="Principal" className="glass island">
       <ul>
         {items.map(({ href, label, icon: Icon }) => (
           <li key={href}>
-            <a href={href} aria-current={href === currentPath ? 'page' : undefined}>
+            <a href={href} onClick={onNavigate} aria-current={href === currentPath ? 'page' : undefined}>
               <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
               {label}
             </a>

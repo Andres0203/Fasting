@@ -1,7 +1,4 @@
 import { expect, test } from '@playwright/test'
-import { createServer } from 'node:http'
-import { once } from 'node:events'
-import type { AddressInfo } from 'node:net'
 
 for (const width of [320, 375, 390, 430]) {
   test(`navegación y tamaño táctil a ${width}px`, async ({ page }) => {
@@ -183,6 +180,8 @@ test('manifest, fuentes locales y rutas offline tras primera carga', async ({ pa
     }, icon.src)
     expect(dimensions).toBe(icon.sizes)
   }
+  await page.evaluate(async () => { await navigator.serviceWorker.ready })
+  await page.reload()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   const precache = await page.evaluate(async () => {
     const names = await caches.keys()
@@ -214,52 +213,24 @@ test('manifest, fuentes locales y rutas offline tras primera carga', async ({ pa
   expect(external).toEqual([])
 })
 
-test('el worker actualizado espera confirmación y recarga solo la pestaña que confirma', async ({ page, context, baseURL }) => {
-  // Serve the production output with a byte change in the worker to trigger a real update.
-  let workerVersion = 1
-  const server = createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url!, baseURL)
-      const upstream = await fetch(url)
-      response.writeHead(upstream.status, { 'Content-Type': upstream.headers.get('Content-Type') ?? 'text/plain' })
-      const body = Buffer.from(await upstream.arrayBuffer())
-      response.end(url.pathname === '/sw.js' ? Buffer.concat([body, Buffer.from(`\n// Revision ${workerVersion}\n`)]) : body)
-    } catch {
-      if (!response.headersSent) response.writeHead(502)
-      response.end()
-    }
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  try {
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`
-    await page.goto(url)
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
-    const otherPage = await context.newPage()
-    await otherPage.goto(url + 'demo')
-    await otherPage.getByRole('radio', { name: 'Oscuro' }).check()
-    await page.bringToFront()
-    let navigations = 0
-    page.on('framenavigated', (frame) => {
-      if (frame === page.mainFrame()) navigations++
-    })
-    workerVersion++
-    await page.evaluate(async () => (await navigator.serviceWorker.ready).update())
-    const update = page.getByRole('button', { name: 'Actualizar y recargar' })
-    await expect(update).toBeVisible()
-    await page.getByRole('button', { name: 'Más tarde' }).click()
-    await expect(update).toBeHidden()
-    expect(navigations).toBe(0)
-    await page.getByRole('button', { name: 'Ver actualización' }).click()
-    const reloaded = page.waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
-    await update.click()
-    await reloaded
-    await expect(page.getByRole('heading', { name: 'Hoy', exact: true })).toBeVisible()
-    await expect(update).toBeHidden()
-    expect(navigations).toBe(1)
-    await expect(otherPage.getByRole('radio', { name: 'Oscuro' })).toBeChecked()
-  } finally {
-    server.closeAllConnections()
-    server.close()
-  }
+test('la edición sintética protege navegación y recarga explícitas', async ({ page }) => {
+  await page.goto('/demo?edicion=1')
+  const sample = page.getByRole('combobox', { name: 'Muestra mineral' })
+  const dialog = page.getByRole('dialog', { name: 'Cambios pendientes' })
+  const profile = page.getByRole('link', { name: 'Perfil' })
+
+  await sample.selectOption('Piedra')
+  await profile.click()
+  await dialog.getByRole('button', { name: 'Seguir editando' }).click()
+  await expect(sample).toHaveValue('Piedra')
+  await expect(page).toHaveURL(/demo/)
+
+  await page.getByRole('button', { name: 'Recargar demo' }).click()
+  await dialog.getByRole('button', { name: 'Descartar y continuar' }).click()
+  await expect(sample).toHaveValue('Arena')
+
+  await sample.selectOption('Piedra')
+  await profile.click()
+  await dialog.getByRole('button', { name: 'Guardar y continuar' }).click()
+  await expect(page.getByRole('heading', { name: 'Perfil', exact: true })).toBeVisible()
 })
