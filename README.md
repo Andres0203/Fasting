@@ -347,3 +347,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 
 
 2026-12-18 — PR #2 integrado por squash (6b2cf65421e1d269c865e9e6cec371bc27a629e9). 1.4B.2 cerrada; WebKit/Safari/iPhone pendientes. D06–D17 aprobadas y consolidadas en [contrato de datos](docs/data/1.4B.1-contract.md). Siguiente [1.4B.3A](docs/tasks/1.4B.3A-domain-contracts.md): dependencias, esquemas, tipos y pruebas, sin abrir bases. Después 3B repositorios, 3C CRUD/pruebas, 4 migraciones/borradores/recuperación, 5 auditoría. Borradores recuperables obligatorios antes de formularios reales. No despliegue.
+
+
+2026-12-18 — PR #3 integrado por squash (263371d8fb295b511364acc05ec563d571bd7d92). 1.4B.3A y 1.4B.3A.1 cerradas, D18–D19 y F-01 incorporadas. Siguiente [1.4B.3B — Bases Dexie y repositorios](docs/tasks/1.4B.3B-local-repositories.md), preparada sin ejecutar. Las tres tablas de operaciones/borradores se reservan estructuralmente sin escritura hasta 1.4B.4. No despliegue ni datos reales. WebKit/Safari/iPhone y auditoría integral pendientes.
