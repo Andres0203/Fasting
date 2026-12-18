@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import {
   EmptyState, FloatingNavigation, GlassCard, PrimaryButton, SecondaryButton, StatusIndicator,
 } from '../../../packages/shared-ui/components'
@@ -167,9 +167,25 @@ export function App() {
     document.title = `${title} · Ritmo`
   }, [title])
 
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    const systemTheme = window.matchMedia('(prefers-color-scheme: dark)')
+    const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const syncThemeColor = () => {
+      if (themeColor) themeColor.content = getComputedStyle(root).getPropertyValue('--background').trim()
+    }
+
+    root.dataset.theme = theme
+    syncThemeColor()
+    if (theme === 'auto') {
+      systemTheme.addEventListener('change', syncThemeColor)
+      return () => systemTheme.removeEventListener('change', syncThemeColor)
+    }
+  }, [theme])
+
   return (
     <div
-      className="shell" data-theme={theme}
+      className="shell"
       data-solid={solid || undefined} data-quiet={quiet || undefined}
     >
       <Layout title={title} path={path}>

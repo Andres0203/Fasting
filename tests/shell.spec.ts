@@ -37,10 +37,84 @@ test('reflow a 320px con tamaño raíz al 200%', async ({ page }) => {
   await page.goto('/demo')
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
-  await page.getByRole('button', { name: 'Confirmar ejemplo' }).click()
+  const brand = page.getByRole('banner', { name: 'Ritmo' })
+  const wordmark = brand.locator('span').last()
+  await expect(brand.locator('span').first()).toBeHidden()
+  await expect(wordmark).toHaveCSS('font-size', '104px')
+  await expect(wordmark).toHaveCSS('white-space', 'nowrap')
+  await expect(wordmark).toBeInViewport({ ratio: 1 })
+
+  const nav = page.getByRole('navigation', { name: 'Principal' })
+  await expect(nav).toHaveCSS('position', 'static')
+  await expect(nav).not.toBeInViewport()
+  const confirm = page.getByRole('button', { name: 'Confirmar ejemplo' })
+  await confirm.click()
   await expect(page.getByRole('status')).toHaveText('Confirmado')
-  await page.getByRole('link', { name: 'Bienestar' }).click()
-  await expect(page.getByRole('heading', { name: 'Bienestar', exact: true })).toBeVisible()
+  const reset = page.getByRole('button', { name: 'Restablecer ejemplo' })
+  await reset.focus()
+  await expect(reset).toBeInViewport({ ratio: 1 })
+
+  const labels = ['Hoy', 'Comidas', 'Progreso', 'Bienestar', 'Perfil']
+  await expect(nav.getByRole('link')).toHaveText(labels)
+  for (const label of labels) {
+    const link = nav.getByRole('link', { name: label, exact: true })
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await expect(link).toBeInViewport({ ratio: 1 })
+    const box = await link.boundingBox()
+    expect(box?.width).toBeGreaterThanOrEqual(44)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    const labelFits = await link.evaluate((element) => {
+      const text = element.lastChild!
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const lines = range.getClientRects()
+      const bounds = element.getBoundingClientRect()
+      return lines.length === 1 && lines[0].left >= bounds.left && lines[0].right <= bounds.right
+    })
+    expect(labelFits).toBe(true)
+  }
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Perfil', exact: true })).toBeInViewport()
+  await expect(nav.locator('a[aria-current="page"]')).toHaveText('Perfil')
+})
+
+test('tema efectivo en todo el documento y actualizaciones del sistema', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/demo')
+  const root = page.locator('html')
+  const themeColor = page.locator('meta[name="theme-color"]')
+
+  async function expectTheme(theme: 'light' | 'dark') {
+    const [rgb, hex] = theme === 'dark'
+      ? ['rgb(28, 32, 30)', '#1C201E']
+      : ['rgb(247, 245, 239)', '#F7F5EF']
+    await expect(root).toHaveCSS('background-color', rgb)
+    await expect(root).toHaveCSS('color-scheme', theme)
+    await expect(page.locator('body')).toHaveCSS('color-scheme', theme)
+    await expect(themeColor).toHaveCount(1)
+    await expect(themeColor).toHaveAttribute('content', new RegExp(`^${hex}$`, 'i'))
+  }
+
+  await expectTheme('dark')
+  await page.getByRole('radio', { name: 'Claro', exact: true }).check()
+  await expectTheme('light')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expectTheme('light')
+  await page.getByRole('radio', { name: 'Oscuro' }).check()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expectTheme('dark')
+  await page.getByRole('radio', { name: 'Automático' }).check()
+  await expectTheme('light')
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await expectTheme('dark')
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expectTheme('light')
+  await page.getByRole('radio', { name: 'Oscuro' }).check()
+  await page.reload()
+  await expect(page.getByRole('radio', { name: 'Automático' })).toBeChecked()
+  await expectTheme('light')
 })
 
 test('temas, cristal, fallback sólido y preferencias del sistema', async ({ page }) => {

@@ -36,14 +36,14 @@
   --font-sans: Jost, system-ui, sans-serif;
 }
 
-@custom-variant dark-shell {
+@custom-variant dark-document {
   &[data-theme="dark"] { @slot; }
   @media (prefers-color-scheme: dark) {
-    &[data-theme="auto"] { @slot; }
+    &:not([data-theme="light"]) { @slot; }
   }
 }
 
-.shell {
+:root {
   color-scheme: light;
   --background: #F7F5EF;
   --background-secondary: #E9E7DF;
@@ -57,7 +57,7 @@
   --glass-edge: rgb(255 255 255 / 85%);
   --shadow: rgb(41 43 40 / 10%);
 
-  @variant dark-shell {
+  @variant dark-document {
     color-scheme: dark;
     --background: #1C201E;
     --background-secondary: #333831;
@@ -72,6 +72,11 @@
     --shadow: rgb(0 0 0 / 25%);
   }
 
+  background-color: var(--background);
+  color: var(--text-primary);
+}
+
+.shell {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -80,7 +85,6 @@
   min-height: 100dvh;
   padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
     max(.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  color: var(--text-primary);
   background:
     radial-gradient(ellipse at 0 25%, var(--ambient-sand), transparent 44%),
     radial-gradient(ellipse at 100% 75%, var(--ambient-mineral), transparent 44%),
@@ -91,12 +95,17 @@
 .brand {
   display: grid;
   place-items: center;
-  color: var(--text-primary);
+  width: 100%;
+  container-type: inline-size;
 }
 
-.brand span { grid-area: 1 / 1; }
+.brand span { grid-area: 1 / 1; white-space: nowrap; }
 .brand span:first-child { font-size: 2.5rem; letter-spacing: .22em; opacity: .16; }
 .brand span:last-child { font: 400 3.25rem / 1.35 Sacramento, cursive; }
+
+@container (max-width: 9rem) {
+  .brand span:first-child { display: none; }
+}
 
 main { width: min(100%, 34rem); flex: 1; }
 h1 { font-size: 2rem; font-weight: 500; line-height: 1.15; }
@@ -189,6 +198,7 @@ h2 { font-size: 1.375rem; font-weight: 500; line-height: 1.25; }
   padding: .125rem;
   border-radius: 1rem;
   font-size: .75rem;
+  white-space: nowrap;
 }
 
 .island a[aria-current="page"] {
@@ -218,8 +228,9 @@ html { scroll-padding-block-end: 8rem; }
 
 .skip-link:focus { transform: none; }
 
-/* Let the island follow the content when the keyboard leaves little vertical room. */
-@media (max-height: 26rem) {
+/* Keep short viewports and narrow, text-enlarged layouts free of a sticky overlay. */
+@media (max-height: 480px), (max-width: 17rem) {
+  html { scroll-padding-block-end: 1rem; }
   .island { position: static; }
 }
 
