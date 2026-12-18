@@ -22,14 +22,25 @@ export const consentEventSchema = z.strictObject({
   occurredAt: utcInstantSchema,
 })
 
-export const appStateSchema = z.strictObject({
+const appStateFields = {
   id: z.literal('app'),
-  onboardingStatus: onboardingStatusSchema,
-  onboardingStep: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable(),
   activeProfileId: uuidSchema.nullable(),
   onboardingVersion: positiveIntegerSchema,
   ...editableMetadata,
-})
+}
+
+export const appStateSchema = z.discriminatedUnion('onboardingStatus', [
+  z.strictObject({
+    ...appStateFields,
+    onboardingStatus: onboardingStatusSchema.exclude(['in_progress']),
+    onboardingStep: z.null(),
+  }),
+  z.strictObject({
+    ...appStateFields,
+    onboardingStatus: onboardingStatusSchema.extract(['in_progress']),
+    onboardingStep: z.literal([1, 2, 3, 4]),
+  }),
+])
 
 export const initialAppState = {
   id: 'app', onboardingStatus: 'not_started', onboardingStep: null, activeProfileId: null,

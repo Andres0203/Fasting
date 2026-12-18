@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+export const sexForCalculationsSchema = z.enum(['male', 'female'])
 export const activityLevelSchema = z.enum(['sedentary', 'light', 'moderate', 'high', 'very_high'])
 export const routineTypeSchema = z.enum(['regular', 'variable', 'night', 'combined'])
 export const fastingModeSchema = z.enum(['flexible', 'habitual', 'disabled'])
@@ -27,6 +28,7 @@ export const consentKeySchema = z.enum([
   'photos.meals', 'photos.recipes', 'photos.receipts', 'photos.progress',
 ])
 
+export type SexForCalculations = z.infer<typeof sexForCalculationsSchema>
 export type ActivityLevel = z.infer<typeof activityLevelSchema>
 export type RoutineType = z.infer<typeof routineTypeSchema>
 export type FastingMode = z.infer<typeof fastingModeSchema>

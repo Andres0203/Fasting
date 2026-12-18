@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { civilDateInTimezone, completedCivilYears } from '../../domain/profile/civil-age'
-import { activityLevelSchema, goalStatusSchema, goalTypeSchema, hungerFrequencySchema, hungerPeriodSchema } from './enums'
+import { activityLevelSchema, goalStatusSchema, goalTypeSchema, hungerFrequencySchema, hungerPeriodSchema, sexForCalculationsSchema } from './enums'
 import {
   civilDateSchema, declaredListSchema, editableMetadata, nonnegativeIntegerSchema,
   positiveNumberSchema, timezoneSchema, utcInstantSchema, uuidSchema,
@@ -13,8 +13,7 @@ export function createProfileSchema(now: () => Date = () => new Date()) {
     birthDate: civilDateSchema.nullable(),
     ageYears: nonnegativeIntegerSchema.nullable(),
     ageRecordedAt: civilDateSchema.nullable(),
-    // The values for physiological calculations are pending product review.
-    sexForCalculations: z.null(),
+    sexForCalculations: sexForCalculationsSchema.nullable(),
     heightCm: positiveNumberSchema.nullable(),
     activityLevel: activityLevelSchema.nullable(),
     timezone: timezoneSchema,
@@ -41,18 +40,29 @@ export function createProfileSchema(now: () => Date = () => new Date()) {
 
 export const profileSchema = createProfileSchema()
 
-export const goalSchema = z.strictObject({
+const goalFields = {
   id: uuidSchema,
   profileId: uuidSchema,
-  type: goalTypeSchema,
   priority: z.int(),
   status: goalStatusSchema,
-  // Quantitative targets require the approved type/value/unit mapping.
-  targetValue: z.null(),
-  targetUnit: z.null(),
   targetDate: civilDateSchema.nullable(),
   ...editableMetadata,
-})
+}
+
+export const goalSchema = z.union([
+  z.strictObject({
+    ...goalFields,
+    type: goalTypeSchema,
+    targetValue: z.null(),
+    targetUnit: z.null(),
+  }),
+  z.strictObject({
+    ...goalFields,
+    type: goalTypeSchema.extract(['reduce_fat']),
+    targetValue: positiveNumberSchema,
+    targetUnit: z.literal('kg'),
+  }),
+])
 
 export const measurementSchema = z.strictObject({
   id: uuidSchema,

@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { DomainError, errorCodes } from '../apps/fasting/src/data/errors/domain-error'
 import {
   appStateSchema, appearancePreferenceSchema, civilDateSchema, consentEventSchema, consentSchema,
   createProfileSchema, dietaryPreferenceSchema, fastingPreferenceSchema, goalSchema, goalTypeSchema,
   healthProfileSchema, initialAppState, initialAppearance, initialConsents, initialStreakVisibility,
   localTimeSchema, measurementSchema, metricVisibilitySchema, nextRevision, preferencesSchema,
-  timezoneSchema, utcInstantSchema, uuidSchema, validate,
+  timezoneSchema, utcInstantSchema, uuidSchema, validate, type AppState, type Goal, type Profile,
 } from '../apps/fasting/src/data/schemas'
 import { describeFastingWindow } from '../apps/fasting/src/domain/fasting/window'
 
@@ -67,6 +67,15 @@ describe('contratos de salud', () => {
     }).ageYears).toBe(25)
   })
 
+  it.each(['male', 'female', null] as const)('conserva sexo para estimaciones %s sin inferirlo', (value) => {
+    expect(profileSchema.parse({ ...profile, sexForCalculations: value }).sexForCalculations).toBe(value)
+    expectTypeOf<Profile['sexForCalculations']>().toEqualTypeOf<'male' | 'female' | null>()
+  })
+
+  it.each([undefined, '', 'Male', 'other', false, 0])('rechaza sexo ausente o no declarado con el literal %s', (value) => {
+    expect(profileSchema.safeParse({ ...profile, sexForCalculations: value }).success).toBe(false)
+  })
+
   it('rechaza nacimientos futuros en la zona del perfil, edades contradictorias y campos ajenos', () => {
     for (const patch of [
       { birthDate: '2026-03-01' }, { birthDate: '1900-02-29' }, { ageYears: 18 },
@@ -93,16 +102,37 @@ describe('contratos de salud', () => {
     }
   })
 
-  it('admite los ocho objetivos cualitativos y rechaza unidades pendientes de aprobación', () => {
-    const goal = { id, profileId, priority: 1, status: 'active', targetValue: null, targetUnit: null, targetDate: null, ...metadata }
+  const goal = { id, profileId, priority: 1, status: 'active', targetValue: null, targetUnit: null, targetDate: null, ...metadata }
+
+  it('admite los ocho objetivos cualitativos sin metas automáticas', () => {
     expect(goalTypeSchema.options).toHaveLength(8)
     for (const type of goalTypeSchema.options) {
-      expect(goalSchema.parse({ ...goal, type }).type).toBe(type)
+      expect(goalSchema.parse({ ...goal, type })).toEqual({ ...goal, type })
     }
+    for (const patch of [{ type: 'lose_weight' }, { priority: 1.5 }, { targetDate: '2026-02-29' }]) {
+      expect(goalSchema.safeParse({ ...goal, type: 'maintain_weight', ...patch }).success).toBe(false)
+    }
+  })
+
+  it.each([Number.MIN_VALUE, 78.25, Number.MAX_VALUE])('admite %s kg únicamente para reduce_fat', (value) => {
+    const input = { ...goal, type: 'reduce_fat', targetValue: value, targetUnit: 'kg' }
+    expect(goalSchema.parse(input)).toEqual(input)
+    for (const type of goalTypeSchema.exclude(['reduce_fat']).options) {
+      expect(goalSchema.safeParse({ ...input, type }).success).toBe(false)
+    }
+    expectTypeOf<Extract<Goal, { targetUnit: 'kg' }>['type']>().toEqualTypeOf<'reduce_fat'>()
+  })
+
+  it.each([0, -1, Infinity, -Infinity, NaN, '80'])('rechaza un objetivo de %s kg inválido', (value) => {
+    expect(goalSchema.safeParse({ ...goal, type: 'reduce_fat', targetValue: value, targetUnit: 'kg' }).success)
+      .toBe(false)
+  })
+
+  it('exige el par completo y una unidad exacta', () => {
     for (const patch of [
-      { type: 'lose_weight' }, { priority: 1.5 }, { targetValue: 80, targetUnit: 'kg' },
-      { targetValue: 80 }, { targetUnit: 'kg' }, { targetDate: '2026-02-29' },
-    ]) expect(goalSchema.safeParse({ ...goal, type: 'maintain_weight', ...patch }).success).toBe(false)
+      { targetValue: 80 }, { targetUnit: 'kg' }, { targetValue: 80, targetUnit: 'lb' },
+      { targetValue: undefined }, { targetUnit: undefined },
+    ]) expect(goalSchema.safeParse({ ...goal, type: 'reduce_fat', ...patch }).success).toBe(false)
   })
 
   it('separa listas no declaradas, vacías y con elementos y aplica límites técnicos', () => {
@@ -181,16 +211,31 @@ describe('preferencias, estado y consentimiento', () => {
     ]) expect(dietaryPreferenceSchema.safeParse({ ...diet, ...patch }).success).toBe(false)
   })
 
-  it('valida el singleton y los cuatro pasos con versión entera', () => {
-    const appState = { ...initialAppState, onboardingVersion: 1, ...metadata }
+  const appState = { ...initialAppState, onboardingVersion: 1, ...metadata }
+
+  it('valida el singleton y exige un paso nulo fuera del estado en curso', () => {
     expect(appStateSchema.parse(appState).activeProfileId).toBeNull()
-    for (const onboardingStep of [1, 2, 3, 4]) {
-      expect(appStateSchema.parse({ ...appState, onboardingStatus: 'in_progress', onboardingStep }).onboardingStep)
-        .toBe(onboardingStep)
+    for (const onboardingStatus of ['not_started', 'completed']) {
+      expect(appStateSchema.parse({ ...appState, onboardingStatus }).onboardingStep).toBeNull()
+      for (const onboardingStep of [1, 2, 3, 4, undefined]) {
+        expect(appStateSchema.safeParse({ ...appState, onboardingStatus, onboardingStep }).success).toBe(false)
+      }
     }
-    for (const patch of [{ id }, { onboardingStep: 5 }, { onboardingVersion: 0 }, { activeProfileId: 'unknown' }]) {
+    for (const patch of [{ id }, { onboardingVersion: 0 }, { activeProfileId: 'unknown' }]) {
       expect(appStateSchema.safeParse({ ...appState, ...patch }).success).toBe(false)
     }
+  })
+
+  it.each([1, 2, 3, 4])('conserva el paso %s y la versión al revalidar el estado en curso', (onboardingStep) => {
+    const interrupted = { ...appState, onboardingStatus: 'in_progress', onboardingStep, onboardingVersion: 2 }
+    expect(appStateSchema.parse(JSON.parse(JSON.stringify(interrupted)))).toEqual(interrupted)
+    expectTypeOf<Extract<AppState, { onboardingStatus: 'in_progress' }>['onboardingStep']>()
+      .toEqualTypeOf<1 | 2 | 3 | 4>()
+  })
+
+  it.each([null, undefined, 0, -1, 5, 1.5, '2', NaN, Infinity])('rechaza el paso %s en curso', (onboardingStep) => {
+    expect(appStateSchema.safeParse({ ...appState, onboardingStatus: 'in_progress', onboardingStep }).success)
+      .toBe(false)
   })
 
   it('crea exactamente diez consentimientos explícitamente desactivados y valida sus eventos', () => {
