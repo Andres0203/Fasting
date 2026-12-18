@@ -4,10 +4,8 @@ import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { demoPath, destinations } from './apps/fasting/src/routes'
 
 const workspace = fileURLToPath(new URL('.', import.meta.url))
-const shellPaths = [...destinations.map(({ href }) => href), demoPath]
 
 export default defineConfig({
   root: resolve(workspace, 'apps/fasting'),
@@ -18,7 +16,9 @@ export default defineConfig({
     tailwind(),
     VitePWA({
       injectRegister: false,
-      registerType: 'prompt',
+      strategies: 'injectManifest',
+      srcDir: 'src/pwa',
+      filename: 'sw.ts',
       manifest: {
         id: '/',
         name: 'Ritmo',
@@ -35,16 +35,8 @@ export default defineConfig({
           { src: '/icons/ritmo-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: {
-        globPatterns: ['**/*.{html,css,js,woff2,png,webmanifest}'],
-        navigateFallback: '/index.html',
-        navigateFallbackAllowlist: shellPaths.map(
-          (path) => new RegExp('^' + path + (path === '/' ? '' : '/?') + '(?:\\?|$)'),
-        ),
-        runtimeCaching: [],
-        cleanupOutdatedCaches: true,
-        skipWaiting: false,
-        clientsClaim: true,
+      injectManifest: {
+        globPatterns: ['index.html', 'assets/*.{css,js,woff2}', 'icons/*.png', 'manifest.webmanifest'],
       },
     }),
   ],

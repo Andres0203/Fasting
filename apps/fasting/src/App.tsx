@@ -1,8 +1,14 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type MouseEventHandler, type ReactNode } from 'react'
 import {
   EmptyState, FloatingNavigation, GlassCard, PrimaryButton, SecondaryButton, StatusIndicator,
 } from '../../../packages/shared-ui/components'
-import { demoPath, destinations } from './routes'
+import { destinations } from './routes'
+import { demoPath } from './shell-paths'
+import { useUpdate } from './pwa/useUpdate'
+import { UpdateNotice } from './pwa/UpdateNotice'
+import { usePendingChanges } from './changes/usePendingChanges'
+import { ChangeDialog } from './changes/ChangeDialog'
+import type { PendingChanges } from './changes/pending-changes'
 
 const themes = [
   ['auto', 'Automático'],
@@ -11,84 +17,6 @@ const themes = [
 ] as const
 
 type Theme = (typeof themes)[number][0]
-
-function UpdateNotice() {
-  const [dismissed, setDismissed] = useState(false)
-  const [updating, setUpdating] = useState(false)
-  const [error, setError] = useState(false)
-  const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
-
-  useEffect(() => {
-    if (import.meta.env.DEV || !('serviceWorker' in navigator)) return
-    let mounted = true
-    let registration: ServiceWorkerRegistration | undefined
-    let installing: ServiceWorker | null = null
-    const showUpdate = () => {
-      if (mounted && navigator.serviceWorker.controller && registration?.waiting) {
-        setWaiting(registration.waiting)
-      }
-    }
-    const watchInstall = () => {
-      installing?.removeEventListener('statechange', showUpdate)
-      installing = registration?.installing ?? null
-      installing?.addEventListener('statechange', showUpdate)
-      showUpdate()
-    }
-
-    void navigator.serviceWorker.register('/sw.js').then((result) => {
-      if (!mounted) return
-      registration = result
-      watchInstall()
-      registration.addEventListener('updatefound', watchInstall)
-    }).catch((cause: unknown) => console.error('Falló el registro offline de Ritmo', cause))
-
-    return () => {
-      mounted = false
-      registration?.removeEventListener('updatefound', watchInstall)
-      installing?.removeEventListener('statechange', showUpdate)
-    }
-  }, [])
-
-  if (!waiting) return null
-
-  function applyUpdate(worker: ServiceWorker) {
-    setError(false)
-    setUpdating(true)
-
-    function checkActivation() {
-      if (worker.state === 'activated') {
-        worker.removeEventListener('statechange', checkActivation)
-        window.location.reload()
-      }
-      if (worker.state === 'redundant') {
-        worker.removeEventListener('statechange', checkActivation)
-        setUpdating(false)
-        setError(true)
-      }
-    }
-
-    worker.addEventListener('statechange', checkActivation)
-    if (worker.state === 'installed') worker.postMessage({ type: 'SKIP_WAITING' })
-    checkActivation()
-  }
-
-  if (dismissed) {
-    return <SecondaryButton onClick={() => setDismissed(false)}>Ver actualización</SecondaryButton>
-  }
-
-  return (
-    <aside className="update-notice space-y-2" aria-label="Actualización de Ritmo">
-      <p role="status">Hay una actualización de Ritmo. Puedes aplicarla cuando estés listo para recargar.</p>
-      <div className="flex flex-wrap gap-2">
-        <PrimaryButton loading={updating} onClick={() => applyUpdate(waiting)}>
-          {updating ? 'Actualizando…' : 'Actualizar y recargar'}
-        </PrimaryButton>
-        <SecondaryButton disabled={updating} onClick={() => setDismissed(true)}>Más tarde</SecondaryButton>
-      </div>
-      {error && <p role="alert">No se pudo aplicar la actualización. Inténtalo de nuevo.</p>}
-    </aside>
-  )
-}
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -136,7 +64,12 @@ function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   )
 }
 
-function Layout({ title, path, children }: { title: string; path: string; children: ReactNode }) {
+function Layout({ title, path, navigate, children }: {
+  title: string
+  path: string
+  navigate: MouseEventHandler<HTMLAnchorElement>
+  children: ReactNode
+}) {
   return (
     <>
       <a className="skip-link" href="#contenido">Ir al contenido</a>
@@ -146,10 +79,9 @@ function Layout({ title, path, children }: { title: string; path: string; childr
       </header>
       <main id="contenido" tabIndex={-1} className="space-y-4">
         <h1>{title}</h1>
-        <UpdateNotice />
         {children}
       </main>
-      <FloatingNavigation items={destinations} currentPath={path} />
+      <FloatingNavigation items={destinations} currentPath={path} onNavigate={navigate} />
     </>
   )
 }
@@ -162,6 +94,21 @@ export function App() {
   const [theme, setTheme] = useState<Theme>('auto')
   const [solid, setSolid] = useState(false)
   const [quiet, setQuiet] = useState(false)
+  const editingDemo = demo && new URLSearchParams(window.location.search).get('edicion') === '1'
+  const [fixture] = useState(() => ({ saved: 'Arena', draft: 'Arena' }))
+  const [draft, setDraft] = useState(fixture.draft)
+  const changes = useMemo<PendingChanges>(() => ({
+    hasChanges: () => fixture.draft !== fixture.saved,
+    async save() {
+      fixture.saved = fixture.draft
+    },
+    discard() {
+      fixture.draft = fixture.saved
+      setDraft(fixture.saved)
+    },
+  }), [fixture])
+  const guard = usePendingChanges(changes)
+  const update = useUpdate()
 
   useEffect(() => {
     document.title = `${title} · Ritmo`
@@ -188,7 +135,26 @@ export function App() {
       className="shell"
       data-solid={solid || undefined} data-quiet={quiet || undefined}
     >
-      <Layout title={title} path={path}>
+      <Layout title={title} path={path} navigate={guard.navigate}>
+        <UpdateNotice {...update} protect={guard.protect} />
+        {editingDemo && (
+          <GlassCard className="space-y-3" aria-label="Edición de prueba">
+            <p>La edición de prueba solo se conserva en esta pestaña durante la visita.</p>
+            <label className="choice">
+              Muestra mineral
+              <select value={draft} onChange={(event) => {
+                fixture.draft = event.target.value
+                setDraft(fixture.draft)
+              }}>
+                <option>Arena</option>
+                <option>Piedra</option>
+              </select>
+            </label>
+            <SecondaryButton onClick={() => guard.protect(() => window.location.reload())}>
+              Recargar demo
+            </SecondaryButton>
+          </GlassCard>
+        )}
         {demo ? (
           <Demo theme={theme} onTheme={setTheme} solid={solid} onSolid={setSolid} quiet={quiet} onQuiet={setQuiet} />
         ) : (
@@ -202,6 +168,7 @@ export function App() {
           </GlassCard>
         )}
       </Layout>
+      {guard.open && <ChangeDialog decide={guard.decide} busy={guard.busy} error={guard.error} />}
     </div>
   )
 }

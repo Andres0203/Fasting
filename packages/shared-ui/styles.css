@@ -1,0 +1,88 @@
+.glass {
+  background-color: var(--background-secondary);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 12px 32px var(--shadow), inset 0 1px var(--glass-edge);
+}
+
+@supports (backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px)) {
+  .glass {
+    background-color: var(--glass-fill);
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+  }
+
+  .island.glass { background-color: var(--island-fill); }
+}
+
+[data-solid="true"] .glass {
+  background-color: var(--background-secondary);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root .glass {
+    background-color: var(--background-secondary);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+.card { border-radius: 1.5rem; padding: 1rem; }
+.status { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; }
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--accent);
+  border-radius: 1rem;
+  font-weight: 500;
+}
+
+.button { cursor: pointer; }
+.button-primary { background: var(--text-primary); color: var(--background); }
+.button-secondary { background: var(--background); }
+.button:disabled { cursor: default; opacity: .62; }
+.button:active:not(:disabled) { box-shadow: inset 0 0 0 2px currentColor; }
+.spinner { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+.island {
+  padding: .25rem;
+  border-radius: 1.25rem;
+}
+
+.island ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  justify-content: center;
+}
+
+.island li { flex: 1 0 auto; }
+
+.island a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .125rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: .125rem;
+  border-radius: 1rem;
+  font-size: .75rem;
+  white-space: nowrap;
+}
+
+.island a[aria-current="page"] {
+  background: var(--background);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}
