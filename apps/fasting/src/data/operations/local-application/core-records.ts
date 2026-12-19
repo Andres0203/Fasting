@@ -5,15 +5,23 @@ import { canonicalInstant } from '../../schemas/operations/common'
 import type { CoreStaging } from '../../schemas/operations/staging'
 import { canonicalJson } from '../canonical'
 import { comparableAppState } from './core-transitions'
+import { applyConsent, verifyConsent } from './core-consents'
 
 type RoutineChange = Extract<CoreStaging['payload'][number], { entityType: 'routine_preference' }>
 
-export function requireRoutineOnly(staging: CoreStaging): RoutineChange {
-  const [change] = staging.payload
-  if (staging.payload.length !== 1 || change?.entityType !== 'routine_preference') {
-    throw new DomainError('VALIDATION_ERROR')
+export async function applyCoreRecords(tx: Transaction, staging: CoreStaging) {
+  for (const change of staging.payload) {
+    switch (change.entityType) {
+      case 'routine_preference':
+        await applyRoutine(tx, change)
+        break
+      case 'consent':
+        await applyConsent(tx, change)
+        break
+      case 'app_state':
+        throw new DomainError('VALIDATION_ERROR')
+    }
   }
-  return change
 }
 
 function decodePreferences(raw: unknown) {
@@ -21,7 +29,7 @@ function decodePreferences(raw: unknown) {
   return validate(preferencesSchema, raw)
 }
 
-export async function applyRoutine(tx: Transaction, change: RoutineChange) {
+async function applyRoutine(tx: Transaction, change: RoutineChange) {
   const table = tx.table<unknown, string>('preferences')
   const raw = await table.get(change.entityId)
   if (change.action === 'create') {
@@ -52,6 +60,8 @@ export async function verifyCoreRecords(tx: Transaction, staging: CoreStaging) {
       const { metricsHidden: _independent, ...row } = decodePreferences(await tx.table('preferences').get(change.entityId))
       const normalized = { ...row, createdAt: canonicalInstant(row.createdAt), updatedAt: canonicalInstant(row.updatedAt) }
       if (canonicalJson(normalized) !== canonicalJson(change.record)) throw new DomainError('RECOVERY_REQUIRED')
+    } else if (change.entityType === 'consent') {
+      await verifyConsent(tx, change)
     } else {
       const raw = await tx.table('appState').get(change.entityId)
       canonicalJson(raw)

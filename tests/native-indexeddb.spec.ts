@@ -886,3 +886,142 @@ test('Core revierte la preferencia ya escrita si falla la actualización de oper
   expect(result).toMatchObject({ failure: 'QUOTA_EXCEEDED', writtenBeforeFailure: true, preferences: 0, retried: 'applied' })
   expect(result.restored).toEqual(result.original)
 })
+
+test('una revocación en otra pestaña invalida el grant preparado durante SHA-256 y persiste tras recargar', async ({ page, context }) => {
+  const unexpected: string[] = []
+  context.on('request', request => {
+    if (!request.url().startsWith(origin + '/')) unexpected.push(request.url())
+  })
+  const other = await context.newPage()
+  await other.goto(origin)
+  const response = page.evaluate(async () => {
+    const { definitions, openDatabase, applySyntheticCore, consentChange, consentFixture } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    const grant = consentFixture(1, consentChange({ intent: 'grant', key: 'sync.health', event: 1 }))
+    const digest = crypto.subtle.digest
+    try {
+      await core.db.table('operations').add(grant.operation)
+      crypto.subtle.digest = async function (algorithm, data) {
+        await new Promise<void>(resolve => {
+          document.addEventListener('resume-synthetic-digest', () => resolve(), { once: true })
+          document.documentElement.dataset.digestPending = 'true'
+        })
+        return digest.call(this, algorithm, data)
+      }
+      return await applySyntheticCore(core.db, grant.context).then(status => status, error => error.code)
+    } finally {
+      crypto.subtle.digest = digest
+      core.close()
+    }
+  })
+  try {
+    await expect(page.locator('html')).toHaveAttribute('data-digest-pending', 'true')
+    const applied = await other.evaluate(async () => {
+      const { definitions, openDatabase, applySyntheticCore, consentChange, consentFixture } = window.RitmoRepositories
+      const core = await openDatabase(definitions.core, 1)
+      const revoke = consentFixture(2, consentChange({ intent: 'revoke', key: 'sync.health', event: 2 }))
+      try {
+        await core.db.table('operations').add(revoke.operation)
+        return await applySyntheticCore(core.db, revoke.context)
+      } finally {
+        core.close()
+      }
+    })
+    expect(applied).toBe('applied')
+  } finally {
+    await page.evaluate(() => document.dispatchEvent(new Event('resume-synthetic-digest')))
+    expect(await response).toBe('CONFLICT')
+  }
+  await page.close()
+  await other.reload()
+  const persisted = await other.evaluate(async () => {
+    const {
+      definitions, openDatabase, applySyntheticCore, verifyLocalCore, consentChange, consentFixture, coreProfileId,
+    } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    const revoke = consentChange({ intent: 'revoke', key: 'sync.health', event: 2 })
+    const { context } = consentFixture(2, revoke)
+    const { operation: grant } = consentFixture(1, consentChange({ intent: 'grant', key: 'sync.health', event: 1 }))
+    try {
+      const operation = await core.db.table('operations').get(context.operation.id)
+      await verifyLocalCore(core.db, operation.id)
+      const status = await applySyntheticCore(core.db, { ...context, operation })
+      const consent = await core.db.table('consents').get([coreProfileId, 'sync.health'])
+      const events = await core.db.table('consentEvents').toArray()
+      const grantUnchanged = !(await core.db.table('operations').get(grant.id)).coreReceipt
+      const unchanged = (await core.db.table('operations').get(operation.id)).revision === operation.revision
+      return {
+        status, consent, events, grantUnchanged, unchanged,
+        databases: (await indexedDB.databases()).map(database => database.name),
+        caches: await caches.keys(),
+      }
+    } finally {
+      core.close()
+    }
+  })
+  expect(persisted).toMatchObject({
+    status: 'already_applied', consent: { enabled: false, revision: 1 },
+    events: [{ previousValue: false, newValue: false }], grantUnchanged: true, unchanged: true,
+    databases: ['ritmo-core'], caches: [],
+  })
+  expect(persisted.events).toHaveLength(1)
+  expect(unexpected).toEqual([])
+})
+
+test('IndexedDB nativo revierte consentimientos, eventos y rutina si falla el comprobante', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const {
+      definitions, openDatabase, applySyntheticCore, verifyLocalCore, consentChange, consentFixture,
+      coreFixture, coreProfileId, coreRoutine, consentRecord,
+    } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    const routine = coreFixture('update').operation.coreStaging!.payload[0]
+    const previous = consentRecord('sync.health', { enabled: true })
+    const revoke = consentChange({ intent: 'revoke', key: 'sync.health', previous, event: 1 })
+    const grant = consentChange({ intent: 'grant', key: 'backup.health', event: 2 })
+    const { context, operation } = consentFixture(1, routine, revoke, grant)
+    const originalRoutine = { ...coreRoutine, metricsHidden: true, revision: 1, usualMealCount: null }
+    const first = core.db.table('consents')
+    const events = core.db.table('consentEvents')
+    const preferences = core.db.table('preferences')
+    const operations = core.db.table('operations')
+    try {
+      await operations.add(operation)
+      await first.add(previous)
+      await preferences.add(originalRoutine)
+      const add = IDBObjectStore.prototype.add
+      const put = IDBObjectStore.prototype.put
+      let eventsWritten = 0
+      IDBObjectStore.prototype.add = function (value, key) {
+        const request = add.call(this, value, key)
+        if (this.name === 'consentEvents') request.addEventListener('success', () => { eventsWritten += 1 })
+        return request
+      }
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === 'operations') throw new DOMException('Synthetic native quota', 'QuotaExceededError')
+        return put.call(this, value, key)
+      }
+      const failure = await applySyntheticCore(core.db, context).then(() => null, error => error.code).finally(() => {
+        IDBObjectStore.prototype.add = add
+        IDBObjectStore.prototype.put = put
+      })
+      const restored = {
+        consents: await first.toArray(), events: await events.count(),
+        operation: await operations.get(operation.id), routine: await preferences.get(coreProfileId),
+      }
+      const retried = await applySyntheticCore(core.db, context)
+      await verifyLocalCore(core.db, operation.id)
+      return {
+        failure, eventsWritten, restored, original: { consents: [previous], events: 0, operation, routine: originalRoutine },
+        retried, count: await events.count(), routine: await preferences.get(coreProfileId),
+      }
+    } finally {
+      core.close()
+    }
+  })
+  expect(result).toMatchObject({
+    failure: 'QUOTA_EXCEEDED', eventsWritten: 2, retried: 'applied', count: 2,
+    routine: { metricsHidden: true, revision: 2 },
+  })
+  expect(result.restored).toEqual(result.original)
+})
