@@ -242,7 +242,8 @@ describe('repositorios locales', () => {
     expect(kitchen).not.toHaveProperty('profiles')
     expect(kitchen.drafts).toBeDefined()
     expect(core).not.toHaveProperty('drafts')
-    expect(core).not.toHaveProperty('operations')
+    expect(core.operations).not.toHaveProperty('put')
+    expect(core.operations).not.toHaveProperty('delete')
   })
 
   it('valida claves compuestas, conserva identidad y aísla perfiles y categorías', async () => {
