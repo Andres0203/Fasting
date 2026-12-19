@@ -423,3 +423,60 @@ test('IndexedDB nativo revierte un aborto explícito y preserva el rechazo de un
     history: [{ id: 'v2' }, { id: 'v3' }],
   })
 })
+
+test('persiste borradores incompletos nativos y rechaza escrituras obsoletas entre documentos', async ({ page, context }) => {
+  const id = '11111111-1111-4111-8111-111111111111'
+  const initial = await page.evaluate(async profileId => {
+    const { openHealth, openKitchen } = window.RitmoRepositories
+    const health = await openHealth()
+    const kitchen = await openKitchen()
+    try {
+      const personal = await health.drafts.create({
+        id: '22222222-2222-4222-8222-222222222222', profileId, formKey: 'personal_profile',
+        payload: { ageYears: 25 }, baseRevisions: { profile: null },
+      })
+      const dietary = await kitchen.drafts.create({
+        id: '33333333-3333-4333-8333-333333333333', profileId, formKey: 'dietary_preferences',
+        payload: { excludedFoods: [] }, baseRevisions: { profile: null, record: null },
+      })
+      return { personal, dietary }
+    } finally {
+      health.close()
+      kitchen.close()
+    }
+  }, id)
+  await page.close()
+  const left = await context.newPage()
+  const right = await context.newPage()
+  await Promise.all([left.goto(origin), right.goto(origin)])
+  const restored = await left.evaluate(async profileId => {
+    const { openHealth, openKitchen } = window.RitmoRepositories
+    const health = await openHealth()
+    const kitchen = await openKitchen()
+    try {
+      return {
+        personal: await health.drafts.get(profileId, 'personal_profile'),
+        dietary: await kitchen.drafts.get(profileId, 'dietary_preferences'),
+        profiles: await health.profiles.get(profileId).then(() => 'present', error => error.code),
+      }
+    } finally {
+      health.close()
+      kitchen.close()
+    }
+  }, id)
+  expect(restored).toEqual({ ...initial, profiles: 'NOT_FOUND' })
+
+  const expected = { id: initial.personal.id, revision: initial.personal.revision }
+  const outcomes = await Promise.all([left, right].map((document, index) => document.evaluate(async args => {
+    const health = await window.RitmoRepositories.openHealth()
+    try {
+      return await health.drafts.update(args.expected, {
+        id: args.expected.id, profileId: args.profileId, formKey: 'personal_profile',
+        payload: { ageYears: 25, displayName: args.name }, baseRevisions: { profile: null },
+      }).then(row => ({ revision: row.revision }), error => ({ code: error.code }))
+    } finally {
+      health.close()
+    }
+  }, { profileId: id, expected, name: 'Edición ' + index })))
+  expect(outcomes).toEqual(expect.arrayContaining([{ revision: 2 }, { code: 'CONFLICT' }]))
+})

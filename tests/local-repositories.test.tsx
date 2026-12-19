@@ -236,7 +236,8 @@ describe('repositorios locales', () => {
     expect(health).not.toHaveProperty('dietaryPreferences')
     expect(core).not.toHaveProperty('dietaryPreferences')
     expect(kitchen).not.toHaveProperty('profiles')
-    expect(kitchen).not.toHaveProperty('drafts')
+    expect(kitchen.drafts).toBeDefined()
+    expect(core).not.toHaveProperty('drafts')
     expect(core).not.toHaveProperty('operations')
   })
 
@@ -366,12 +367,13 @@ describe('integridad bajo demanda', () => {
       { table: 'measurements', checked: 3, invalid: 2 },
       { table: 'fastingPreferences', checked: 0, invalid: 0 },
       { table: 'healthProfiles', checked: 0, invalid: 0 },
+      { table: 'drafts', checked: 1, invalid: 1 },
     ])
     expect(await requestResult(raw.transaction('measurements').objectStore('measurements').getAll()))
       .toEqual([valid, withoutDate, corrupt])
   })
 
-  it('comprueba core y cocina por separado y excluye sus tablas reservadas', async () => {
+  it('comprueba core y cocina por separado; excluye operaciones e inspecciona borradores', async () => {
     const core = await tracked(openCore(options()))
     const kitchen = await tracked(openKitchen(options()))
     await core.appState.create({ ...initialAppState, onboardingVersion: 1 })
@@ -389,7 +391,10 @@ describe('integridad bajo demanda', () => {
       { table: 'consents', checked: 0, invalid: 0 },
       { table: 'consentEvents', checked: 0, invalid: 0 },
     ])
-    expect(await kitchen.checkIntegrity()).toEqual([{ table: 'dietaryPreferences', checked: 1, invalid: 1 }])
+    expect(await kitchen.checkIntegrity()).toEqual([
+      { table: 'dietaryPreferences', checked: 1, invalid: 1 },
+      { table: 'drafts', checked: 1, invalid: 1 },
+    ])
     core.close()
     await expect(core.checkIntegrity()).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
   })
