@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
+import { IDBFactory, IDBKeyRange, IDBVersionChangeEvent } from 'fake-indexeddb'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { migrateDatabase, migrationFixture, openDatabase, originalRow } from './fixtures/migrations'
 
@@ -124,4 +124,54 @@ it('rechaza un destino que omite una tabla existente sin eliminarla', async () =
   await expect(migrateDatabase(invalid, 2, factory)).rejects.toMatchObject({ code: 'SCHEMA_INCOMPATIBLE' })
   expect((await snapshot(1)).rows).toEqual([originalRow])
   expect(await factory.databases()).toEqual([{ name, version: 10 }])
+})
+
+it('resuelve el rechazo desde abort aunque no se entregue error de la apertura', async () => {
+  await seed()
+  const open = factory.open.bind(factory)
+  vi.spyOn(factory, 'open').mockImplementationOnce((database, version) => {
+    const request = open(database, version)
+    request.addEventListener('error', event => event.stopImmediatePropagation())
+    return request
+  })
+  await expect(migrateDatabase(migrationFixture(name, 'abort'), 3, factory)).rejects
+    .toMatchObject({ code: 'TRANSACTION_FAILED' })
+  expect(await snapshot(1)).toEqual({ rows: [originalRow], stores: ['entries'], indexes: [], history: [] })
+})
+
+it('conserva el primer error de escritura cuando le siguen abort y error de apertura', async () => {
+  await seed()
+  const definition = migrationFixture(name)
+  const conflict = {
+    ...definition.versions[1],
+    *transform(tx: IDBTransaction) {
+      yield tx.objectStore('entries').put({ ...originalRow, stage: 2 })
+      yield tx.objectStore('entries').add(originalRow)
+    },
+  }
+  await expect(migrateDatabase({ ...definition, versions: [definition.versions[0], conflict] }, 2, factory)).rejects
+    .toMatchObject({ code: 'CONFLICT' })
+  expect((await snapshot(1)).rows).toEqual([originalRow])
+})
+
+it('cierra un success tardío tras blocked sin validar ni modificar la base', async () => {
+  await seed()
+  const before = await snapshot(1)
+  const open = factory.open.bind(factory)
+  const closed = vi.fn()
+  vi.spyOn(factory, 'open').mockImplementationOnce((database, version) => {
+    const request = open(database, version)
+    // Inject the defensive sequence on an open that reaches success without upgrading.
+    request.addEventListener('success', () => {
+      const db = request.result
+      const close = db.close.bind(db)
+      db.close = () => { closed(); close() }
+      request.onblocked?.call(request, new IDBVersionChangeEvent('blocked'))
+    }, { once: true })
+    return request
+  })
+  await expect(migrateDatabase(migrationFixture(name), 1, factory)).rejects
+    .toMatchObject({ code: 'DATABASE_BLOCKED' })
+  expect(closed).toHaveBeenCalledTimes(1)
+  expect(await snapshot(1)).toEqual(before)
 })

@@ -379,3 +379,47 @@ test('revierte tablas, índices y filas en Chromium nativo y admite un reintento
   expect(result.rolledBack).toEqual({ version: 10, stores: ['entries'], indexes: [], rows: [{ id: 'fixture', label: 'synthetic' }] })
   expect(result.history).toEqual([{ id: 'v2' }, { id: 'v3' }])
 })
+
+test('IndexedDB nativo revierte un aborto explícito y preserva el rechazo de un bloqueo tardío', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { migrateDatabase, migrationFixture, openDatabase, originalRow } = window.RitmoRepositories
+    const definition = migrationFixture('native-migration-event-order')
+    const initial = await openDatabase(definition, 1)
+    await initial.db.table('entries').add(originalRow)
+    initial.close()
+
+    const abortCode = await migrateDatabase(migrationFixture(definition.name, 'abort'), 3)
+      .then(() => null, error => error.code)
+    const holder = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(definition.name, 10)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const blockedCode = await migrateDatabase(definition, 3)
+      .then(() => null, error => error.code)
+      .finally(() => holder.close())
+
+    // This open queues behind the rejected request. The old version must still be intact.
+    const restored = await openDatabase(definition, 1)
+    const db = restored.db.backendDB()
+    const rows = await restored.db.table('entries').toArray()
+    const structure = {
+      version: db.version, stores: [...db.objectStoreNames],
+      indexes: [...db.transaction('entries').objectStore('entries').indexNames],
+    }
+    restored.close()
+    await migrateDatabase(definition, 3)
+    const reopened = await openDatabase(definition, 3)
+    try {
+      return { abortCode, blockedCode, rows, structure, history: await reopened.db.table('history').toArray() }
+    } finally {
+      reopened.close()
+    }
+  })
+  expect(result).toEqual({
+    abortCode: 'TRANSACTION_FAILED', blockedCode: 'DATABASE_BLOCKED',
+    rows: [{ id: 'fixture', label: 'synthetic' }],
+    structure: { version: 10, stores: ['entries'], indexes: [] },
+    history: [{ id: 'v2' }, { id: 'v3' }],
+  })
+})

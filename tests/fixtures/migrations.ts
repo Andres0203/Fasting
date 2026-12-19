@@ -6,7 +6,7 @@ export { migrateDatabase } from '../../apps/fasting/src/data/migrations/migrate'
 
 export const originalRow = { id: 'fixture', label: 'synthetic' }
 
-export function migrationFixture(name: string, failure?: 'UnknownError' | 'QuotaExceededError'): DatabaseDefinition {
+export function migrationFixture(name: string, failure?: 'UnknownError' | 'QuotaExceededError' | 'abort'): DatabaseDefinition {
   return {
     name,
     versions: [
@@ -30,6 +30,10 @@ export function migrationFixture(name: string, failure?: 'UnknownError' | 'Quota
           if (row.stage !== 2) throw new Error('Missing intermediate migration')
           yield entries.put({ ...row, stage: 3 })
           yield tx.objectStore('history').add({ id: 'v3' })
+          if (failure === 'abort') {
+            tx.abort()
+            return
+          }
           if (failure) throw new DOMException('synthetic migration detail', failure)
         },
       },

@@ -16,21 +16,35 @@ export async function migrateDatabase(definition: DatabaseDefinition, target: nu
     }
 
     let failure: DomainError | undefined
-    request.onblocked = () => {
-      failure = new DomainError('DATABASE_BLOCKED')
-      reject(failure)
-    }
-    request.onerror = () => reject(failure ?? storageError(request.error, 'TRANSACTION_FAILED'))
+    const rememberFailure = (error: unknown) => failure ??= storageError(error, 'TRANSACTION_FAILED')
+    const rejectWith = (error: unknown) => reject(rememberFailure(error))
+    request.onblocked = () => rejectWith(new DomainError('DATABASE_BLOCKED'))
+    request.onerror = () => rejectWith(request.error)
     request.onupgradeneeded = event => {
       const db = request.result
       const tx = request.transaction!
       const fail = (error: unknown) => {
-        failure ??= storageError(error, 'TRANSACTION_FAILED')
-        tx.abort()
+        try {
+          tx.abort()
+        } catch (abortError) {
+          if (abortError instanceof DOMException && abortError.name === 'InvalidStateError') {
+            // An explicit abort can already have reverted the schema. Let its
+            // terminal event report the cause instead of a secondary check failure.
+            return
+          }
+          db.close()
+          rejectWith(error)
+          return
+        }
+        rememberFailure(error)
       }
+      tx.addEventListener('abort', () => {
+        db.close()
+        rejectWith(tx.error)
+      }, { once: true })
       tx.addEventListener('error', event => {
         const failed = event.target as IDBRequest
-        failure ??= storageError(failed.error, 'TRANSACTION_FAILED')
+        rememberFailure(failed.error)
         // Let IndexedDB abort and roll back the upgrade.
       })
       try {
@@ -70,11 +84,12 @@ export async function migrateDatabase(definition: DatabaseDefinition, target: nu
     request.onsuccess = () => {
       const db = request.result
       try {
-        if (failure) throw failure
+        // A blocked request cannot be canceled until IndexedDB continues it.
+        if (failure) return
         checkStructure(db, destination.stores)
         resolve()
       } catch (error) {
-        reject(storageError(error, 'TRANSACTION_FAILED'))
+        rejectWith(error)
       } finally {
         db.close()
       }
