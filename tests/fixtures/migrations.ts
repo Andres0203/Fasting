@@ -40,3 +40,29 @@ export function migrationFixture(name: string, failure?: 'UnknownError' | 'Quota
     ],
   }
 }
+
+export { definitions } from '../../apps/fasting/src/data/databases/definitions'
+export { migrateHealth, migrateKitchen } from '../../apps/fasting/src/data/migrations/production'
+
+const draftId = '22222222-2222-4222-8222-222222222222'
+const profileId = '11111111-1111-4111-8111-111111111111'
+export const syntheticMetadata = { createdAt: '2026-12-18T08:00:00.000Z', updatedAt: '2026-12-18T08:00:00.000Z', revision: 1 }
+export const migrationRecords = {
+  profile: {
+    id: profileId, displayName: 'Sintético', birthDate: null, ageYears: null, ageRecordedAt: null,
+    sexForCalculations: null, heightCm: null, activityLevel: null, timezone: 'UTC', ...syntheticMetadata,
+  },
+  dietary: {
+    profileId, dietType: null, customDietDescription: null, preferredFoods: null, dislikedFoods: [],
+    excludedFoods: [], allergies: null, intolerances: null, carbohydratePreference: null,
+    cookingPreference: null, budgetPreference: null, maxPreparationMinutes: null, ...syntheticMetadata,
+  },
+  healthDraft: {
+    id: draftId, profileId, formKey: 'personal_profile', schemaVersion: 1,
+    baseRevisions: { profile: 1 }, payload: { displayName: 'Borrador' }, ...syntheticMetadata,
+  },
+  kitchenDraft: {
+    id: draftId, profileId, formKey: 'dietary_preferences', schemaVersion: 1,
+    baseRevisions: { profile: 1, record: 1 }, payload: { excludedFoods: [] }, ...syntheticMetadata,
+  },
+}

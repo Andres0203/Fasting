@@ -121,7 +121,7 @@ test('rechaza un esquema nativo superior y conserva los registros y la nueva est
     try {
       const saved = await db.profiles.create(input)
       const upgraded = await new Promise<IDBDatabase>((resolve, reject) => {
-        const request = indexedDB.open('ritmo-health', 20)
+        const request = indexedDB.open('ritmo-health', 30)
         request.onupgradeneeded = () => { request.result.createObjectStore('futureFixture') }
         request.onsuccess = () => resolve(request.result)
         request.onerror = () => reject(request.error)
@@ -150,7 +150,7 @@ test('rechaza un esquema nativo superior y conserva los registros y la nueva est
     }
   }, profile)
   expect(result).toMatchObject({
-    closedError: 'SCHEMA_INCOMPATIBLE', reopenError: 'SCHEMA_INCOMPATIBLE', version: 20, hasFutureStore: true,
+    closedError: 'SCHEMA_INCOMPATIBLE', reopenError: 'SCHEMA_INCOMPATIBLE', version: 30, hasFutureStore: true,
   })
   expect(result.preserved).toEqual(result.saved)
 })
@@ -479,4 +479,100 @@ test('persiste borradores incompletos nativos y rechaza escrituras obsoletas ent
     }
   }, { profileId: id, expected, name: 'Edición ' + index })))
   expect(outcomes).toEqual(expect.arrayContaining([{ revision: 2 }, { code: 'CONFLICT' }]))
+})
+
+test('migra Health y Kitchen de producción por separado y conserva los registros y borradores', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const {
+      definitions, migrateHealth, migrateKitchen, migrationRecords, openDatabase, openHealth, openKitchen, openCore,
+    } = window.RitmoRepositories
+    const legacyHealth = await openDatabase(definitions.health, 1)
+    const legacyKitchen = await openDatabase(definitions.kitchen, 1)
+    await legacyHealth.db.table('profiles').add(migrationRecords.profile)
+    await legacyHealth.db.table('drafts').add(migrationRecords.healthDraft)
+    await legacyKitchen.db.table('dietaryPreferences').add(migrationRecords.dietary)
+    await legacyKitchen.db.table('drafts').add(migrationRecords.kitchenDraft)
+    legacyKitchen.close()
+    const beforeKitchen = await openKitchen().then(connection => {
+      connection.close()
+      return null
+    }, error => error.code)
+
+    await migrateHealth()
+    const closed = !legacyHealth.db.isOpen()
+    const oldClient = await openDatabase(definitions.health, 1).then(connection => {
+      connection.close()
+      return null
+    }, error => error.code)
+    const partialVersions = (await indexedDB.databases()).map(db => db.version).sort()
+    await migrateHealth()
+    await migrateKitchen()
+
+    const [health, kitchen, core] = await Promise.all([openHealth(), openKitchen(), openCore()])
+    const { profile, dietary, healthDraft, kitchenDraft } = migrationRecords
+    try {
+      return {
+        beforeKitchen, partialVersions, closed, oldClient,
+        data: [
+          await health.profiles.get(profile.id), await kitchen.dietaryPreferences.get(profile.id),
+          await health.drafts.get(profile.id, 'personal_profile'), await kitchen.drafts.get(profile.id, 'dietary_preferences'),
+        ],
+        expected: [profile, dietary, healthDraft, kitchenDraft],
+        finalVersions: (await indexedDB.databases()).map(db => db.version).sort(),
+        tables: (await Promise.all([core.checkIntegrity(), health.checkIntegrity(), kitchen.checkIntegrity()])).map(report => report.length),
+      }
+    } finally {
+      health.close()
+      kitchen.close()
+      core.close()
+    }
+  })
+  expect(result).toMatchObject({
+    beforeKitchen: 'SCHEMA_INCOMPATIBLE', partialVersions: [10, 20], closed: true, oldClient: 'SCHEMA_INCOMPATIBLE',
+    finalVersions: [10, 20, 20], tables: [7, 8, 4],
+  })
+  expect(result.data).toEqual(result.expected)
+})
+
+test('mantiene Kitchen v1 ante bloqueo y rollback del segundo store y admite reintento en Chromium', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { definitions, migrateKitchen, migrationRecords, openDatabase } = window.RitmoRepositories
+    const old = await openDatabase(definitions.kitchen, 1)
+    await old.db.table('drafts').add(migrationRecords.kitchenDraft)
+    old.close()
+    const holder = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(definitions.kitchen.name, 10)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const blocked = await migrateKitchen().then(() => null, error => error.code).finally(() => holder.close())
+    const afterBlocked = await openDatabase(definitions.kitchen, 1)
+    afterBlocked.close()
+
+    const nativeCreate = IDBDatabase.prototype.createObjectStore
+    IDBDatabase.prototype.createObjectStore = function (table, options) {
+      if (this.name === definitions.kitchen.name && table === 'operationReceipts') {
+        throw new DOMException('synthetic failure', 'QuotaExceededError')
+      }
+      return nativeCreate.call(this, table, options)
+    }
+    const rollback = await migrateKitchen().then(() => null, error => error.code).finally(() => {
+      IDBDatabase.prototype.createObjectStore = nativeCreate
+    })
+    const restored = await openDatabase(definitions.kitchen, 1)
+    const tables = [...restored.db.backendDB().objectStoreNames]
+    const draft = await restored.db.table('drafts').get(migrationRecords.kitchenDraft.id)
+    restored.close()
+    await migrateKitchen()
+
+    const target = await openDatabase(definitions.kitchen, 2)
+    try {
+      return { blocked, rollback, tables, draft, expected: migrationRecords.kitchenDraft, version: target.db.backendDB().version }
+    } finally {
+      target.close()
+    }
+  })
+  expect(result).toMatchObject({ blocked: 'DATABASE_BLOCKED', rollback: 'QUOTA_EXCEEDED',
+    tables: ['dietaryPreferences', 'drafts'], version: 20 })
+  expect(result.draft).toEqual(result.expected)
 })

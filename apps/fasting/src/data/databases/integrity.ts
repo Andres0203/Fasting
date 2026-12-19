@@ -1,6 +1,9 @@
 import type Dexie from 'dexie'
 import type { ZodType } from 'zod'
 import { storageError } from '../errors/storage-error'
+import { operationSchema } from '../schemas/operations/operation'
+import { healthStagingSchema, kitchenStagingSchema } from '../schemas/operations/staging'
+import { healthReceiptSchema, kitchenReceiptSchema } from '../schemas/operations/receipts'
 import { healthDraftSchema, kitchenDraftSchema } from '../schemas/drafts'
 import {
   appStateSchema, appearancePreferenceSchema, consentEventSchema, consentSchema,
@@ -16,6 +19,7 @@ const schemas = {
     metricVisibility: metricVisibilitySchema,
     consents: consentSchema,
     consentEvents: consentEventSchema,
+    operations: operationSchema,
   },
   health: {
     profiles: profileSchema,
@@ -24,8 +28,13 @@ const schemas = {
     fastingPreferences: fastingPreferenceSchema,
     healthProfiles: healthProfileSchema,
     drafts: healthDraftSchema,
+    operationStaging: healthStagingSchema,
+    operationReceipts: healthReceiptSchema,
   },
-  kitchen: { dietaryPreferences: dietaryPreferenceSchema, drafts: kitchenDraftSchema },
+  kitchen: {
+    dietaryPreferences: dietaryPreferenceSchema, drafts: kitchenDraftSchema,
+    operationStaging: kitchenStagingSchema, operationReceipts: kitchenReceiptSchema,
+  },
 } satisfies Record<string, Record<string, ZodType>>
 
 export interface IntegrityTableResult {

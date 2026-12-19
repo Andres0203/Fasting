@@ -81,7 +81,7 @@ describe('contratos y repositorios de borradores', () => {
     await expect(health.profiles.get(profileId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     await expect(kitchen.dietaryPreferences.get(profileId)).rejects.toMatchObject({ code: 'NOT_FOUND' })
     expect(await factory.databases()).toEqual(expect.arrayContaining([
-      { name: 'ritmo-core', version: 10 }, { name: 'ritmo-health', version: 10 }, { name: 'ritmo-kitchen', version: 10 },
+      { name: 'ritmo-core', version: 10 }, { name: 'ritmo-health', version: 20 }, { name: 'ritmo-kitchen', version: 20 },
     ]))
   })
 
