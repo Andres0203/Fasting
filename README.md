@@ -358,3 +358,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 
 
 2026-12-18 — PR #5 integrado por squash (29775120ca2ce2c9315e3c3c1133ffd6281a15f8). 1.4B.3C cerrada. Siguiente 1.4B.4: definición de contratos de migraciones, borradores y recuperación antes de implementar. D01–D19 vigentes. WebKit bloqueado por HTTP 403; Safari/iPhone, cierre forzado, suspensión y desalojo pendientes. No datos reales ni despliegue.
+
+
+2026-12-18 — D20–D57 aprobadas y consolidadas en [contrato de recuperación](docs/data/1.4B.4-contract.md). [1.4B.4A — Migraciones](docs/tasks/1.4B.4A-migrations.md) preparada sin ejecutar. Versiones actuales 1/1/1; destino 1/2/2 y 19 tablas al implementar staging en 4C. Contratos exactos de borradores y operaciones pendientes de precisión antes de sus respectivas tareas. Sin datos reales ni despliegue.
