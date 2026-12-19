@@ -8,7 +8,7 @@ import { build } from 'vite'
 declare global {
   interface Window {
     writeFromSnapshot: () => Promise<unknown>
-    RitmoRepositories: typeof import('./fixtures/migrations')
+    RitmoRepositories: typeof import('./fixtures/browser')
   }
 }
 
@@ -32,7 +32,7 @@ const test = base.extend({
 test.use({ serviceWorkers: 'block' })
 
 test.beforeAll(async () => {
-  const entry = fileURLToPath(new URL('./fixtures/migrations.ts', import.meta.url))
+  const entry = fileURLToPath(new URL('./fixtures/browser.ts', import.meta.url))
   const result = await build({
     configFile: false,
     logLevel: 'error',
@@ -685,4 +685,109 @@ test('prepara desde dos pestañas y conserva el staging y comprobante inmutables
   }, initial)
   expect(persisted).toEqual({ ...outcomes[0], receiptCount: 1 })
   expect(unexpectedRequests).toEqual([])
+})
+
+test('aplica Health una sola vez desde dos pestañas y reconoce la evidencia al recargar', async ({ page, context }) => {
+  const external: string[] = []
+  context.on('request', request => {
+    if (!request.url().startsWith(origin + '/')) external.push(request.url())
+  })
+  await page.evaluate(async () => {
+    const { definitions, healthStage, openDatabase } = window.RitmoRepositories
+    const health = await openDatabase(definitions.health, 2)
+    try {
+      await health.db.table('operationStaging').add(healthStage)
+    } finally {
+      health.close()
+    }
+  })
+  const other = await context.newPage()
+  await other.goto(origin)
+  const statuses = await Promise.all([page, other].map(document => document.evaluate(async () => {
+    const { definitions, healthStage, openDatabase, localScenario, applySyntheticHealth } = window.RitmoRepositories
+    const health = await openDatabase(definitions.health, 2)
+    try {
+      return await applySyntheticHealth(health.db, localScenario(healthStage).context)
+    } finally {
+      health.close()
+    }
+  })))
+  expect(statuses.sort()).toEqual(['already_applied', 'applied'])
+  await page.close()
+  await other.reload()
+  const persisted = await other.evaluate(async () => {
+    const { definitions, healthStage, openDatabase, localScenario, applySyntheticHealth, verifyLocalHealth } = window.RitmoRepositories
+    const health = await openDatabase(definitions.health, 2)
+    try {
+      const { context } = localScenario(healthStage)
+      await verifyLocalHealth(health.db, context.operation)
+      return {
+        status: await applySyntheticHealth(health.db, context),
+        profiles: await health.db.table('profiles').count(),
+        goals: await health.db.table('goals').count(),
+        measurements: await health.db.table('measurements').count(),
+        receipts: await health.db.table('operationReceipts').count(),
+        databases: (await indexedDB.databases()).map(database => database.name),
+      }
+    } finally {
+      health.close()
+    }
+  })
+  expect(persisted).toEqual({
+    status: 'already_applied', profiles: 1, goals: 1, measurements: 1, receipts: 1, databases: ['ritmo-health'],
+  })
+  expect(external).toEqual([])
+})
+
+test('revierte Kitchen al fallar el comprobante y reconoce un reintento después del commit', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { definitions, kitchenStage, openDatabase, applySyntheticKitchen, localScenario } = window.RitmoRepositories
+    const kitchen = await openDatabase(definitions.kitchen, 2)
+    try {
+      await kitchen.db.table('operationStaging').add(kitchenStage)
+      const { context } = localScenario(kitchenStage)
+      const original = IDBObjectStore.prototype.add
+      let wroteDietary = false
+      let effectBeforeReceipt = false
+      IDBObjectStore.prototype.add = function (value, key) {
+        if (this.name === 'operationReceipts') {
+          effectBeforeReceipt = wroteDietary
+          throw new DOMException('Synthetic quota failure', 'QuotaExceededError')
+        }
+        const request = original.call(this, value, key)
+        if (this.name === 'dietaryPreferences') request.addEventListener('success', () => { wroteDietary = true })
+        return request
+      }
+      const failure = await applySyntheticKitchen(kitchen.db, context)
+        .then(() => null, error => ({ code: error.code, message: error.message }))
+        .finally(() => { IDBObjectStore.prototype.add = original })
+      const rolledBack = {
+        records: await kitchen.db.table('dietaryPreferences').count(),
+        receipts: await kitchen.db.table('operationReceipts').count(),
+        staging: await kitchen.db.table('operationStaging').count(),
+      }
+      const applied = await applySyntheticKitchen(kitchen.db, context)
+      return { failure, effectBeforeReceipt, rolledBack, applied }
+    } finally {
+      kitchen.close()
+    }
+  })
+  expect(result).toMatchObject({
+    failure: { code: 'QUOTA_EXCEEDED', message: expect.not.stringContaining('Synthetic quota failure') },
+    effectBeforeReceipt: true, rolledBack: { records: 0, receipts: 0, staging: 1 }, applied: 'applied',
+  })
+  await page.reload()
+  const recovered = await page.evaluate(async () => {
+    const { definitions, kitchenStage, openDatabase, applySyntheticKitchen, localScenario } = window.RitmoRepositories
+    const kitchen = await openDatabase(definitions.kitchen, 2)
+    try {
+      return {
+        status: await applySyntheticKitchen(kitchen.db, localScenario(kitchenStage).context),
+        receipts: await kitchen.db.table('operationReceipts').count(),
+      }
+    } finally {
+      kitchen.close()
+    }
+  })
+  expect(recovered).toEqual({ status: 'already_applied', receipts: 1 })
 })

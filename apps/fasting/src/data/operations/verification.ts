@@ -25,8 +25,7 @@ export function matchesStaging(operation: Operation, staging: Staging) {
     })
 }
 
-export async function verifyEvidence(operation: Operation, staging: Staging, receipt: Receipt) {
-  if (Dexie.currentTransaction) throw new DomainError('TRANSACTION_FAILED')
+function verifyEvidenceFields(operation: Operation, staging: Staging, receipt: Receipt) {
   if (!matchesStaging(operation, staging) || receipt.operationId !== staging.operationId
     || receipt.profileId !== staging.profileId || receipt.operationType !== staging.operationType
     || receipt.domain !== staging.domain || receipt.schemaVersion !== staging.schemaVersion
@@ -39,5 +38,15 @@ export async function verifyEvidence(operation: Operation, staging: Staging, rec
     if (!change || change.action !== effect.action || change.expectedRevision !== effect.previousRevision
       || change.record.revision !== effect.resultingRevision) throw new DomainError('RECOVERY_REQUIRED')
   }
+}
+
+export function verifyPreparedEvidence(operation: Operation, staging: Staging, receipt: Receipt, stagingHash: string) {
+  verifyEvidenceFields(operation, staging, receipt)
+  if (stagingHash !== receipt.stagingHash) throw new DomainError('RECOVERY_REQUIRED')
+}
+
+export async function verifyEvidence(operation: Operation, staging: Staging, receipt: Receipt) {
+  if (Dexie.currentTransaction) throw new DomainError('TRANSACTION_FAILED')
+  verifyEvidenceFields(operation, staging, receipt)
   if (await sha256(canonicalJson(staging)) !== receipt.stagingHash) throw new DomainError('RECOVERY_REQUIRED')
 }
