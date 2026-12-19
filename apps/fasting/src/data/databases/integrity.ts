@@ -1,0 +1,55 @@
+import type Dexie from 'dexie'
+import type { ZodType } from 'zod'
+import { storageError } from '../errors/storage-error'
+import {
+  appStateSchema, appearancePreferenceSchema, consentEventSchema, consentSchema,
+  dietaryPreferenceSchema, fastingPreferenceSchema, goalSchema, healthProfileSchema,
+  measurementSchema, metricVisibilitySchema, preferencesSchema, profileSchema,
+} from '../schemas'
+
+const schemas = {
+  core: {
+    appState: appStateSchema,
+    preferences: preferencesSchema,
+    appearance: appearancePreferenceSchema,
+    metricVisibility: metricVisibilitySchema,
+    consents: consentSchema,
+    consentEvents: consentEventSchema,
+  },
+  health: {
+    profiles: profileSchema,
+    goals: goalSchema,
+    measurements: measurementSchema,
+    fastingPreferences: fastingPreferenceSchema,
+    healthProfiles: healthProfileSchema,
+  },
+  kitchen: { dietaryPreferences: dietaryPreferenceSchema },
+} satisfies Record<string, Record<string, ZodType>>
+
+export interface IntegrityTableResult {
+  table: string
+  checked: number
+  invalid: number
+}
+
+export async function inspectIntegrity(db: Dexie, domain: keyof typeof schemas, check: () => void) {
+  try {
+    check()
+    const entries = Object.entries(schemas[domain])
+    return await db.transaction('r', entries.map(([table]) => table), async () => {
+      const results: IntegrityTableResult[] = []
+      for (const [table, schema] of entries) {
+        const result = { table, checked: 0, invalid: 0 }
+        // An unfiltered table cursor includes rows absent from secondary indexes.
+        await db.table<unknown>(table).each(row => {
+          result.checked++
+          if (!schema.safeParse(row).success) result.invalid++
+        })
+        results.push(result)
+      }
+      return results
+    })
+  } catch (error) {
+    throw storageError(error, 'TRANSACTION_FAILED')
+  }
+}
