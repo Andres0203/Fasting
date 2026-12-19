@@ -361,3 +361,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 
 
 2026-12-18 — D20–D57 aprobadas y consolidadas en [contrato de recuperación](docs/data/1.4B.4-contract.md). [1.4B.4A — Migraciones](docs/tasks/1.4B.4A-migrations.md) preparada sin ejecutar. Versiones actuales 1/1/1; destino 1/2/2 y 19 tablas al implementar staging en 4C. Contratos exactos de borradores y operaciones pendientes de precisión antes de sus respectivas tareas. Sin datos reales ni despliegue.
+
+
+2026-12-19 — Metodología de implementación optimizada aprobada: [AGENTS.md](AGENTS.md) establece entregas funcionales agrupadas, autonomía controlada, pruebas obligatorias y auditorías proporcionales al riesgo. No modifica contratos, decisiones, secuencia de dependencias ni estado de entregas anteriores. Medir consumo y calidad antes de afirmar ahorro. Aplicar desde la siguiente entrega pendiente verificada en main.
