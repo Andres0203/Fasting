@@ -1,9 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { chromium, expect, test as base, type BrowserContext } from '@playwright/test'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'vite'
 
 declare global {
   interface Window {
+    writeFromSnapshot: () => Promise<unknown>
     RitmoRepositories: typeof import('../apps/fasting/src/data/databases/local')
   }
 }
@@ -16,6 +20,14 @@ const profile = {
 }
 
 let browserBundle: string
+
+const test = base.extend({
+  page: async ({ page, context }, use) => {
+    await serveRepositories(context)
+    await page.goto(origin)
+    await use(page)
+  },
+})
 
 test.use({ serviceWorkers: 'block' })
 
@@ -35,7 +47,7 @@ test.beforeAll(async () => {
   browserBundle = script.code
 })
 
-test.beforeEach(async ({ context, page }) => {
+async function serveRepositories(context: BrowserContext) {
   await context.route(origin + '/', route => route.fulfill({
     contentType: 'text/html',
     body: '<!doctype html><html lang="es"><title>Pruebas IndexedDB</title><script src="/repositories.js"></script></html>',
@@ -44,8 +56,7 @@ test.beforeEach(async ({ context, page }) => {
     contentType: 'text/javascript',
     body: browserBundle,
   }))
-  await page.goto(origin)
-})
+}
 
 test('persiste con IndexedDB nativo tras cerrar la conexión y el documento', async ({ page, context }) => {
   const stored = await page.evaluate(async input => {
@@ -142,4 +153,169 @@ test('rechaza un esquema nativo superior y conserva los registros y la nueva est
     closedError: 'SCHEMA_INCOMPATIBLE', reopenError: 'SCHEMA_INCOMPATIBLE', version: 20, hasFutureStore: true,
   })
   expect(result.preserved).toEqual(result.saved)
+})
+
+test('conserva una revisión tras cerrar y relanzar Chromium con el mismo perfil', async ({ browserName }) => {
+  test.skip(browserName !== 'chromium', 'Este caso verifica el perfil persistente de Chromium')
+  const directory = await mkdtemp(join(tmpdir(), 'ritmo-idb-profile-'))
+  const launchOptions = {
+    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+    serviceWorkers: 'block' as const,
+  }
+  async function withBrowser<T>(operation: (page: import('@playwright/test').Page) => Promise<T>) {
+    const context = await chromium.launchPersistentContext(directory, launchOptions)
+    try {
+      await serveRepositories(context)
+      const page = await context.newPage()
+      await page.goto(origin)
+      return await operation(page)
+    } finally {
+      await context.close()
+    }
+  }
+  try {
+    const saved = await withBrowser(page => page.evaluate(async input => {
+      const db = await window.RitmoRepositories.openHealth()
+      await db.profiles.create(input)
+      const updated = await db.profiles.update(input.id, 1, { displayName: 'Reinicio sintético' })
+      db.close()
+      return updated
+    }, profile))
+    const reopened = await withBrowser(page => page.evaluate(async id => {
+      const db = await window.RitmoRepositories.openHealth()
+      const result = await db.profiles.get(id)
+      db.close()
+      return result
+    }, profile.id))
+    expect(reopened).toEqual(saved)
+    expect(reopened).toMatchObject({ displayName: 'Reinicio sintético', revision: 2 })
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test('rechaza una revisión obsoleta entre dos documentos independientes', async ({ page, context }) => {
+  const other = await context.newPage()
+  await other.goto(origin)
+  await page.evaluate(async input => {
+    const db = await window.RitmoRepositories.openHealth()
+    await db.profiles.create(input)
+    db.close()
+  }, profile)
+  const attempt = async (document: typeof page, displayName: string) => document.evaluate(async input => {
+    const db = await window.RitmoRepositories.openHealth()
+    try {
+      const current = await db.profiles.get(input.id)
+      window.writeFromSnapshot = async () => {
+        try {
+          return { saved: await db.profiles.update(input.id, current.revision, { displayName: input.displayName }) }
+        } catch (error) {
+          return { error: (error as { code: string }).code }
+        } finally {
+          db.close()
+        }
+      }
+      return current.revision
+    } catch (error) {
+      db.close()
+      throw error
+    }
+  }, { id: profile.id, displayName })
+  expect(await Promise.all([attempt(page, 'Pestaña A'), attempt(other, 'Pestaña B')])).toEqual([1, 1])
+  const results = await Promise.all([page, other].map(document => document.evaluate(() => window.writeFromSnapshot())))
+  const stored = await other.evaluate(async id => {
+    const db = await window.RitmoRepositories.openHealth()
+    const row = await db.profiles.get(id)
+    db.close()
+    return row
+  }, profile.id)
+  expect(stored.revision).toBe(2)
+  expect(results).toEqual(expect.arrayContaining([{ saved: stored }, { error: 'CONFLICT' }]))
+})
+
+test('revierte el consentimiento al colisionar el evento en IndexedDB nativo', async ({ page }) => {
+  const result = await page.evaluate(async id => {
+    const eventId = '22222222-2222-4222-8222-222222222222'
+    let nextId = eventId
+    let now = new Date('2026-12-18T10:00:00Z')
+    const core = await window.RitmoRepositories.openCore({ newEventId: () => nextId, now: () => now })
+    try {
+      await core.consents.initialize(id, 'synthetic-v1')
+      const before = await core.consents.change(id, 'sync.health', 1, true, 'synthetic-v1')
+      const originalEvent = await core.consentEvents.get(eventId)
+      now = new Date('2026-12-18T11:00:00Z')
+      const code = await core.consents.change(id, 'sync.health', 2, false, 'synthetic-v2')
+        .then(() => null, error => error.code)
+      const after = await core.consents.get(id, 'sync.health')
+      const events = await core.consentEvents.byProfile(id)
+      nextId = '33333333-3333-4333-8333-333333333333'
+      const revoked = await core.consents.change(id, 'sync.health', 2, false, 'synthetic-v2')
+      return { before, after, originalEvent, events, code, revoked, retriedEvents: await core.consentEvents.byProfile(id) }
+    } finally {
+      core.close()
+    }
+  }, profile.id)
+  expect(result.code).toBe('CONFLICT')
+  expect(result.after).toEqual(result.before)
+  expect(result.events).toEqual([result.originalEvent])
+  expect(result.revoked).toMatchObject({ enabled: false, revision: 3, policyVersion: 'synthetic-v2' })
+  expect(result.retriedEvents).toHaveLength(2)
+})
+
+test('detecta filas fuera del índice y mantiene las tres bases aisladas', async ({ page }) => {
+  const result = await page.evaluate(async input => {
+    const { openCore, openHealth, openKitchen } = window.RitmoRepositories
+    const core = await openCore()
+    const health = await openHealth()
+    const kitchen = await openKitchen()
+    try {
+      await health.profiles.create(input)
+      await core.appState.create({
+        id: 'app', onboardingStatus: 'not_started', onboardingStep: null, onboardingVersion: 1, activeProfileId: input.id,
+      })
+      await kitchen.dietaryPreferences.create({
+        profileId: input.id, dietType: null, customDietDescription: null,
+        preferredFoods: null, dislikedFoods: null, excludedFoods: null, allergies: ['Ejemplo sintético'],
+        intolerances: null, carbohydratePreference: null, cookingPreference: null,
+        budgetPreference: null, maxPreparationMinutes: null,
+      })
+      const id = '33333333-3333-4333-8333-333333333333'
+      const corrupt = { id, profileId: input.id, type: 'weight' }
+      const raw = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open('ritmo-health')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = raw.transaction('measurements', 'readwrite')
+          tx.objectStore('measurements').add(corrupt)
+          tx.oncomplete = () => resolve()
+          tx.onabort = () => reject(tx.error)
+        })
+        const domainReports = await Promise.all([core.checkIntegrity(), health.checkIntegrity(), kitchen.checkIntegrity()])
+        const indexed = await health.measurements.byType(input.id, 'weight')
+        const preserved = await new Promise<unknown>((resolve, reject) => {
+          const request = raw.transaction('measurements').objectStore('measurements').get(id)
+          request.onsuccess = () => resolve(request.result)
+          request.onerror = () => reject(request.error)
+        })
+        return { domainReports, indexed, preserved, corrupt, names: (await indexedDB.databases()).map(db => db.name).sort() }
+      } finally {
+        raw.close()
+      }
+    } finally {
+      core.close()
+      health.close()
+      kitchen.close()
+    }
+  }, profile)
+  expect(result.names).toEqual(['ritmo-core', 'ritmo-health', 'ritmo-kitchen'])
+  expect(result.indexed).toEqual([])
+  expect(result.preserved).toEqual(result.corrupt)
+  expect(result.domainReports.map(report => report.filter(row => row.checked > 0))).toEqual([
+    [{ table: 'appState', checked: 1, invalid: 0 }],
+    [{ table: 'profiles', checked: 1, invalid: 0 }, { table: 'measurements', checked: 1, invalid: 1 }],
+    [{ table: 'dietaryPreferences', checked: 1, invalid: 0 }],
+  ])
 })
