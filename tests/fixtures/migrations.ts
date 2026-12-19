@@ -93,3 +93,30 @@ export const prepareCoreInput = {
     profileId, routineType: null, usualWakeTime: null, usualSleepTime: null, usualMealCount: 3, ...syntheticMetadata,
   } }],
 }
+
+// A rejected migration promise can precede the terminal IndexedDB open event.
+export function observeMigration(start: (factory: IDBFactory) => Promise<void>) {
+  const events: string[] = []
+  let finish!: () => void
+  const terminal = new Promise<void>(resolve => { finish = resolve })
+  const factory = {
+    open(name: string, version?: number) {
+      const request = indexedDB.open(name, version)
+      request.addEventListener('blocked', () => events.push('blocked'))
+      request.addEventListener('upgradeneeded', () => {
+        events.push('upgrade')
+        request.transaction!.addEventListener('abort', () => events.push('abort'))
+      })
+      request.addEventListener('error', () => {
+        events.push(request.error!.name)
+        finish()
+      })
+      request.addEventListener('success', () => {
+        events.push('success')
+        finish()
+      })
+      return request
+    },
+  } as IDBFactory
+  return { result: start(factory), terminal, events }
+}
