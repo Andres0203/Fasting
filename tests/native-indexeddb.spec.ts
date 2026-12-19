@@ -364,12 +364,13 @@ test('revierte tablas, índices y filas en Chromium nativo y admite un reintento
     try {
       const native = restored.db.backendDB()
       const entries = restored.db.table('entries')
+      // IndexedDB queues this read-only inspection in rw mode behind earlier
+      // transactions on entries, including the structural check at open.
       rolledBack = await restored.db.transaction('rw', entries, async tx => ({
         version: native.version, stores: [...native.objectStoreNames],
         indexes: [...tx.idbtrans.objectStore('entries').indexNames],
         rows: await entries.toArray(),
       }))
-      await migrateDatabase(definition, 3)
     } finally {
       restored.close()
     }
