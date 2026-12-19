@@ -75,7 +75,7 @@ describe('bases locales versión 1', () => {
   it('abre explícitamente, cierra sin reabrir por operación y permite abrir de nuevo', async () => {
     expect(await factory.databases()).toEqual([])
     expect(contractVersion).toBe(1)
-    expect(supportedVersions).toEqual({ core: 1, health: 1, kitchen: 1 })
+    expect(supportedVersions).toEqual({ core: 1, health: 2, kitchen: 2 })
     const core = await tracked(openCore(options()))
     const initial = await core.appState.create({ ...initialAppState, onboardingVersion: 1 })
     expect(await factory.databases()).toEqual([{ name: 'ritmo-core', version: 10 }])
@@ -99,13 +99,17 @@ describe('bases locales versión 1', () => {
         measurements: ['id', '[profileId+type+measuredAt]'],
         fastingPreferences: ['profileId'], healthProfiles: ['profileId'],
         drafts: ['id', '&[profileId+formKey]'],
+        operationStaging: ['operationId', 'profileId'], operationReceipts: ['operationId', 'profileId'],
       },
-      kitchen: { dietaryPreferences: ['profileId'], drafts: ['id', '&[profileId+formKey]'] },
+      kitchen: {
+        dietaryPreferences: ['profileId'], drafts: ['id', '&[profileId+formKey]'],
+        operationStaging: ['operationId', 'profileId'], operationReceipts: ['operationId', 'profileId'],
+      },
     }
     expect((await factory.databases()).map(db => db.name).sort()).toEqual(['ritmo-core', 'ritmo-health', 'ritmo-kitchen'])
     for (const [domain, tables] of Object.entries(expected)) {
       const db = await native('ritmo-' + domain)
-      expect(db.version).toBe(10)
+      expect(db.version).toBe(domain === 'core' ? 10 : 20)
       expect(Array.from(db.objectStoreNames).sort()).toEqual(Object.keys(tables).sort())
       const tx = db.transaction(Object.keys(tables))
       for (const [name, [primary, ...indexes]] of Object.entries(tables)) {
@@ -126,7 +130,7 @@ describe('bases locales versión 1', () => {
   it('cierra en versionchange y rechaza bases más nuevas sin tocar sus registros', async () => {
     const kitchen = await tracked(openKitchen(options()))
     const original = await kitchen.dietaryPreferences.create(diet)
-    const newer = await native('ritmo-kitchen', 20, db => db.createObjectStore('future'))
+    const newer = await native('ritmo-kitchen', 30, db => db.createObjectStore('future'))
     await expect(kitchen.dietaryPreferences.get(profileId)).rejects.toMatchObject({ code: 'SCHEMA_INCOMPATIBLE' })
     await expect(openKitchen(options())).rejects.toMatchObject({ code: 'SCHEMA_INCOMPATIBLE' })
     expect(newer.objectStoreNames.contains('future')).toBe(true)
@@ -368,12 +372,14 @@ describe('integridad bajo demanda', () => {
       { table: 'fastingPreferences', checked: 0, invalid: 0 },
       { table: 'healthProfiles', checked: 0, invalid: 0 },
       { table: 'drafts', checked: 1, invalid: 1 },
+      { table: 'operationStaging', checked: 0, invalid: 0 },
+      { table: 'operationReceipts', checked: 0, invalid: 0 },
     ])
     expect(await requestResult(raw.transaction('measurements').objectStore('measurements').getAll()))
       .toEqual([valid, withoutDate, corrupt])
   })
 
-  it('comprueba core y cocina por separado; excluye operaciones e inspecciona borradores', async () => {
+  it('comprueba core y cocina por separado e incluye operaciones y borradores', async () => {
     const core = await tracked(openCore(options()))
     const kitchen = await tracked(openKitchen(options()))
     await core.appState.create({ ...initialAppState, onboardingVersion: 1 })
@@ -390,10 +396,13 @@ describe('integridad bajo demanda', () => {
       { table: 'metricVisibility', checked: 0, invalid: 0 },
       { table: 'consents', checked: 0, invalid: 0 },
       { table: 'consentEvents', checked: 0, invalid: 0 },
+      { table: 'operations', checked: 1, invalid: 1 },
     ])
     expect(await kitchen.checkIntegrity()).toEqual([
       { table: 'dietaryPreferences', checked: 1, invalid: 1 },
       { table: 'drafts', checked: 1, invalid: 1 },
+      { table: 'operationStaging', checked: 0, invalid: 0 },
+      { table: 'operationReceipts', checked: 0, invalid: 0 },
     ])
     core.close()
     await expect(core.checkIntegrity()).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
