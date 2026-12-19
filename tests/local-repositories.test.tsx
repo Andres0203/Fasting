@@ -293,6 +293,56 @@ describe('repositorios locales', () => {
   })
 })
 
+describe('integridad bajo demanda', () => {
+  it('cuenta registros válidos y corruptos, incluidos los que el índice omite', async () => {
+    const health = await tracked(openHealth(options()))
+    const valid = await health.measurements.create({ ...weight, id: syntheticId(1) })
+    const raw = await native('ritmo-health')
+    const withoutDate = {
+      id: syntheticId(2), profileId, type: 'weight', value: 777, unit: 'kg', source: 'manual',
+      createdAt: t0, updatedAt: t0, revision: 1,
+    }
+    await mutate(raw, 'measurements', table => table.add(withoutDate))
+    const corrupt = { ...valid, id: syntheticId(3), type: null }
+    await mutate(raw, 'measurements', table => table.add(corrupt))
+    await mutate(raw, 'drafts', table => table.add({ id: 'reserved' }))
+
+    expect(await health.measurements.byType(profileId, 'weight')).toEqual([valid])
+    expect(await health.checkIntegrity()).toEqual([
+      { table: 'profiles', checked: 0, invalid: 0 },
+      { table: 'goals', checked: 0, invalid: 0 },
+      { table: 'measurements', checked: 3, invalid: 2 },
+      { table: 'fastingPreferences', checked: 0, invalid: 0 },
+      { table: 'healthProfiles', checked: 0, invalid: 0 },
+    ])
+    expect(await requestResult(raw.transaction('measurements').objectStore('measurements').getAll()))
+      .toEqual([valid, withoutDate, corrupt])
+  })
+
+  it('comprueba core y cocina por separado y excluye sus tablas reservadas', async () => {
+    const core = await tracked(openCore(options()))
+    const kitchen = await tracked(openKitchen(options()))
+    await core.appState.create({ ...initialAppState, onboardingVersion: 1 })
+    const stored = await kitchen.dietaryPreferences.create(diet)
+    const rawCore = await native('ritmo-core')
+    const rawKitchen = await native('ritmo-kitchen')
+    await mutate(rawCore, 'operations', table => table.add({ id: 'reserved' }))
+    await mutate(rawKitchen, 'drafts', table => table.add({ id: 'reserved' }))
+    await mutate(rawKitchen, 'dietaryPreferences', table => table.put({ ...stored, allergies: 'synthetic' }))
+    expect(await core.checkIntegrity()).toEqual([
+      { table: 'appState', checked: 1, invalid: 0 },
+      { table: 'preferences', checked: 0, invalid: 0 },
+      { table: 'appearance', checked: 0, invalid: 0 },
+      { table: 'metricVisibility', checked: 0, invalid: 0 },
+      { table: 'consents', checked: 0, invalid: 0 },
+      { table: 'consentEvents', checked: 0, invalid: 0 },
+    ])
+    expect(await kitchen.checkIntegrity()).toEqual([{ table: 'dietaryPreferences', checked: 1, invalid: 1 }])
+    core.close()
+    await expect(core.checkIntegrity()).rejects.toMatchObject({ code: 'STORAGE_UNAVAILABLE' })
+  })
+})
+
 describe('consentimientos', () => {
   it('inicializa las diez categorías en false, sin eventos ni resets al repetir', async () => {
     const [a, b] = await Promise.all([tracked(openCore(options())), tracked(openCore(options()))])
@@ -327,6 +377,46 @@ describe('consentimientos', () => {
     const revoked = await core.consents.change(profileId, coreKey, 2, false, policy)
     expect(revoked).toMatchObject({ enabled: false, revision: 3, createdAt: t0, updatedAt: t1 })
     expect(await core.consentEvents.get(syntheticId(2))).toMatchObject({ previousValue: true, newValue: false })
+  })
+
+  it('revierte la escritura ya aplicada al inyectar un fallo al añadir el evento', async () => {
+    const core = await tracked(openCore(options()))
+    await core.consents.initialize(profileId, policy)
+    const before = await core.consents.get(profileId, coreKey)
+    const raw = await native('ritmo-core')
+    const prototype: IDBObjectStore = Object.getPrototypeOf(raw.transaction('consentEvents').objectStore('consentEvents'))
+    const originalPut = prototype.put
+    const originalAdd = prototype.add
+    let stateWritten = false
+    let stateWrittenBeforeEvent = false
+    const put = vi.spyOn(prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      const request = originalPut.apply(this, args)
+      if (this.name === 'consents') {
+        request.addEventListener('success', () => { stateWritten = true })
+      }
+      return request
+    })
+    const add = vi.spyOn(prototype, 'add').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (this.name !== 'consentEvents') return originalAdd.apply(this, args)
+      stateWrittenBeforeEvent = stateWritten
+      throw new DOMException('synthetic event failure', 'UnknownError')
+    })
+    now = t1
+    const newPolicy = 'updated-test-policy'
+    await expect(core.consents.change(profileId, coreKey, before.revision, true, newPolicy))
+      .rejects.toMatchObject({ code: 'TRANSACTION_FAILED', message: expect.not.stringContaining('synthetic event failure') })
+    expect(stateWrittenBeforeEvent).toBe(true)
+    put.mockRestore()
+    add.mockRestore()
+
+    expect(await core.consents.get(profileId, coreKey)).toEqual(before)
+    expect(await requestResult(raw.transaction('consentEvents').objectStore('consentEvents').count())).toBe(0)
+    const retried = await core.consents.change(profileId, coreKey, before.revision, true, newPolicy)
+    expect(retried).toEqual({ ...before, enabled: true, policyVersion: newPolicy, revision: 2, updatedAt: t1 })
+    expect(await core.consentEvents.byProfile(profileId)).toEqual([{
+      id: syntheticId(1), profileId, consentKey: coreKey, previousValue: false, newValue: true,
+      policyVersion: newPolicy, occurredAt: t1,
+    }])
   })
 
   it('valida y ordena los eventos recuperados por perfil sin cambiar su representación', async () => {

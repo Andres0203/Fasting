@@ -2,6 +2,7 @@ import Dexie from 'dexie'
 import { DomainError } from '../errors/domain-error'
 import { storageError } from '../errors/storage-error'
 import { coreRepositories, healthRepositories, kitchenRepositories } from '../repositories/entities'
+import { inspectIntegrity } from './integrity'
 
 export const contractVersion = 1
 export const supportedVersions = { core: 1, health: 1, kitchen: 1 } as const
@@ -109,7 +110,11 @@ async function connect<T>(domain: keyof typeof stores, options: StorageOptions,
       if (failure) throw failure
       if (!connection.isOpen()) throw new DomainError('STORAGE_UNAVAILABLE')
     }
-    return { ...repositories(connection, options, check), close: () => connection.close() }
+    return {
+      ...repositories(connection, options, check),
+      checkIntegrity: () => inspectIntegrity(connection, domain, check),
+      close: () => connection.close(),
+    }
   } catch (error) {
     db?.close()
     throw failure ?? storageError(error, 'STORAGE_UNAVAILABLE')
