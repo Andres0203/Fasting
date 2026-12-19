@@ -1,12 +1,13 @@
 import { z } from 'zod'
 import { appStateSchema } from '../core'
+import { consentStagingChangeSchema } from './consent-staging'
 import { fastingPreferenceSchema } from '../fasting'
 import { uuidSchema } from '../primitives'
 import { goalSchema, healthProfileSchema, measurementSchema, profileSchema } from '../health'
 import { dietaryPreferenceSchema, preferencesSchema } from '../preferences'
 import {
   belongsToProfile, canonicalInstant, createPrecondition, updatePrecondition,
-  operationEnvelope, operationInstantSchema, sourceDraftsSchema, uniqueRefs, type EntityType,
+  operationEnvelope, operationInstantSchema, sourceDraftsSchema, uniqueRefs, type EntityId, type EntityType,
 } from './common'
 
 type Editable = { revision: number; createdAt: string; updatedAt: string }
@@ -48,14 +49,14 @@ const healthChange = z.discriminatedUnion('entityType', [
 
 const kitchenChange = change('dietary_preference', dietaryPreferenceSchema)
 
-// Consent staging is held for review. Routine cannot carry metric visibility changes.
-const coreChange = z.discriminatedUnion('entityType', [
+// Routine staging cannot carry metric visibility changes.
+const existingCoreChanges = [
   change('routine_preference', preferencesSchema.omit({ metricsHidden: true })),
   change('app_state', appStateSchema),
-])
+] as const
 
 function staging<const D extends 'health' | 'kitchen' | 'core', C extends {
-  entityType: EntityType; entityId: z.infer<typeof healthChange>['entityId']
+  entityType: EntityType; entityId: EntityId
   record: Identified
 }>(domain: D, changeSchema: z.ZodType<C>) {
   return z.strictObject({
@@ -70,7 +71,13 @@ function staging<const D extends 'health' | 'kitchen' | 'core', C extends {
 
 export const healthStagingSchema = staging('health', healthChange)
 export const kitchenStagingSchema = staging('kitchen', kitchenChange)
-export const coreStagingSchema = staging('core', coreChange)
+export const corePreparationStagingSchema = staging('core', z.discriminatedUnion('entityType', existingCoreChanges))
+export const coreStagingSchema = staging('core', z.discriminatedUnion('entityType', [
+  ...existingCoreChanges, consentStagingChangeSchema,
+])).refine(({ payload }) => {
+  const eventIds = payload.flatMap(change => change.entityType === 'consent' && change.eventId ? [change.eventId] : [])
+  return new Set(eventIds).size === eventIds.length
+})
 
 export type HealthStaging = z.infer<typeof healthStagingSchema>
 export type KitchenStaging = z.infer<typeof kitchenStagingSchema>

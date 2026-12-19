@@ -5,7 +5,7 @@ import { canonicalJson } from '../../operations/canonical'
 import { readVersioned, storageBoundary } from '../../operations/validation'
 import { matchesStaging, type Staging } from '../../operations/verification'
 import { operationSchema, type Operation } from '../../schemas/operations/operation'
-import { coreStagingSchema } from '../../schemas/operations/staging'
+import { corePreparationStagingSchema } from '../../schemas/operations/staging'
 import { nextRevision, revisionSchema, uuidSchema, validate } from '../../schemas/primitives'
 import type { StorageOptions } from '../../databases/local'
 
@@ -78,16 +78,17 @@ export function coreStagingRepository(db: Dexie, options: StorageOptions, check:
       const operations = await table.filter(row => row !== null && typeof row === 'object' && 'profileId' in row && row.profileId === id).toArray()
       return operations.map(decode).flatMap(row => row.coreStaging ? [row.coreStaging] : [])
     }),
-    prepare: (expectedRevision: number, input: Prepare<z.infer<typeof coreStagingSchema>>) => run(async () => {
+    prepare: (expectedRevision: number, input: Prepare<z.infer<typeof corePreparationStagingSchema>>) => run(async () => {
       validate(revisionSchema, expectedRevision)
       const at = (options.now?.() ?? new Date()).toISOString()
-      const candidate = prepareCandidate(coreStagingSchema, input, at)
+      // Consent staging can be read by Core but its preparation remains synthetic.
+      const candidate = prepareCandidate(corePreparationStagingSchema, input, at)
       return db.transaction('rw', table, async () => {
         const operation = await getPlan(candidate.operationId)
         requirePreparation(operation, candidate)
         if (operation.coreStaging) {
           samePreparation(operation.coreStaging, candidate)
-          return operation.coreStaging
+          return readVersioned(corePreparationStagingSchema, operation.coreStaging)
         }
         const revision = nextRevision(expectedRevision, operation.revision)
         if (operation.status !== 'pending' || operation.steps.core !== 'pending') throw new DomainError('CONFLICT')

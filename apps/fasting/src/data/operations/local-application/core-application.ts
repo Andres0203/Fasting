@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { definitions } from '../../databases/definitions'
 import { DomainError } from '../../errors/domain-error'
 import { nextRevision, revisionSchema, uuidSchema, validate } from '../../schemas'
+import { expectedEffects } from '../../schemas/operations/effects'
 import { operationInstantSchema } from '../../schemas/operations/common'
 import { operationSchema, type Operation } from '../../schemas/operations/operation'
 import { coreReceiptSchema, type CoreReceipt } from '../../schemas/operations/receipts'
@@ -10,7 +11,7 @@ import { canonicalJson, sha256 } from '../canonical'
 import { readVersioned, storageBoundary } from '../validation'
 import { matchesStaging, verifyPreparedEvidence } from '../verification'
 import type { SyntheticExecution } from './application'
-import { applyRoutine, requireRoutineOnly, verifyCoreRecords } from './core-records'
+import { applyCoreRecords, verifyCoreRecords } from './core-records'
 
 const coreContext = z.strictObject({
   mode: z.literal('synthetic'),
@@ -18,7 +19,9 @@ const coreContext = z.strictObject({
   fencingToken: revisionSchema,
   appliedAt: operationInstantSchema,
 })
-const operationStructure = z.strictObject(operationSchema.shape)
+const operationStructure = z.strictObject({
+  ...operationSchema.shape, coreStaging: z.unknown(), coreReceipt: z.unknown(),
+})
 
 function readCoreOperation(raw: unknown) {
   const row = readVersioned(operationStructure, raw)
@@ -26,6 +29,9 @@ function readCoreOperation(raw: unknown) {
   if ((row.coreReceipt !== null) !== applied || (row.coreReceipt && (
     !row.coreStaging || row.terminationReason === 'cancelled'
   ))) throw new DomainError('RECOVERY_REQUIRED')
+  // Invalid pending input is a validation error. Malformed committed evidence
+  // requires review and must remain untouched.
+  if (!applied) validate(operationSchema.shape.coreStaging, row.coreStaging)
 
   const result = operationSchema.safeParse(row)
   if (result.success) return result.data
@@ -58,6 +64,7 @@ async function prepareSnapshot(operation: Operation) {
   const tables = ['operations']
   if (staging.payload.some(change => change.entityType === 'routine_preference')) tables.push('preferences')
   if (staging.payload.some(change => change.entityType === 'app_state')) tables.push('appState')
+  if (staging.payload.some(change => change.entityType === 'consent')) tables.push('consents', 'consentEvents')
   return { id: operation.id, canonical, hash, tables }
 }
 
@@ -67,7 +74,7 @@ function verifyCoreEvidence(snapshot: Snapshot, operation: Operation, expected?:
   const { coreStaging: staging, coreReceipt: receipt } = operation
   if (!staging || !receipt || canonicalJson(staging) !== snapshot.canonical
     || (expected && canonicalJson(receipt) !== canonicalJson(expected))
-    || (operation.type === 'profile_update' && staging.payload.some(change => change.entityType !== 'routine_preference'))) {
+    || (operation.type === 'profile_update' && staging.payload.some(change => change.entityType === 'app_state'))) {
     throw new DomainError('RECOVERY_REQUIRED')
   }
   verifyPreparedEvidence(operation, staging, receipt, snapshot.hash)
@@ -111,20 +118,17 @@ export async function applySyntheticCore(db: Dexie, input: SyntheticExecution) {
         || operation.steps.core !== 'prepared') throw new DomainError('CONFLICT')
 
       const staging = stagingOf(operation)
-      const change = requireRoutineOnly(staging)
+      if (staging.payload.some(change => change.entityType === 'app_state')) throw new DomainError('VALIDATION_ERROR')
       const receipt = validate(coreReceiptSchema, {
         operationId: operation.id, operationType: operation.type, profileId: operation.profileId,
         schemaVersion: operation.schemaVersion, domain: 'core', stagingHash: snapshot.hash, fencingToken, appliedAt,
-        effects: [{
-          entityType: change.entityType, entityId: change.entityId, action: change.action,
-          previousRevision: change.expectedRevision, resultingRevision: change.record.revision,
-        }],
+        effects: expectedEffects(staging),
       })
       const updated = readCoreOperation({
         ...operation, coreReceipt: receipt, steps: { ...operation.steps, core: 'applied' },
         revision: nextRevision(context.revision, operation.revision), updatedAt: appliedAt,
       })
-      await applyRoutine(tx, change)
+      await applyCoreRecords(tx, staging)
       await operations.put(updated)
       return { status: 'applied' as const, receipt }
     })

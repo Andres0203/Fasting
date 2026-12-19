@@ -6,6 +6,7 @@ import {
   belongsToProfile, createPrecondition, entityRef, updatePrecondition, operationInstantSchema,
   operationSchemaVersion, operationTypeSchema, refKey, sourceDraftsSchema, uniqueRefs, type EntityId, type EntityType,
 } from './common'
+import { matchesEffects } from './effects'
 import { coreReceiptSchema } from './receipts'
 import { coreStagingSchema } from './staging'
 
@@ -68,8 +69,10 @@ function matchesCoreStaging(row: OperationFields) {
 function matchesCoreReceipt(row: OperationFields) {
   if (!row.coreReceipt) return true
   if (!row.intent.core || row.coreReceipt.fencingToken > row.fencingToken) return false
-  // Consent events are auxiliary effects of consent changes. Their functional
-  // association is deliberately left for review with the consent staging contract.
+  if (row.coreStaging?.payload.some(change => change.entityType === 'consent')
+    && !matchesEffects(row.coreStaging, row.coreReceipt.effects)) return false
+  // Keep parsing previously stored receipt shapes. V2 requires actual staging
+  // and the exact derived effect set before it recognizes any evidence.
   const effects = row.coreReceipt.effects.filter(effect => effect.entityType !== 'consent_event')
   if (effects.length !== row.intent.core.targets.length) return false
   const targets = new Map(row.intent.core.targets.map(target => [refKey(target), target]))

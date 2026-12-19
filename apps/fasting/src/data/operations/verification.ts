@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { DomainError } from '../errors/domain-error'
+import { matchesEffects } from '../schemas/operations/effects'
 import { refKey } from '../schemas/operations/common'
 import type { Operation } from '../schemas/operations/operation'
 import type { CoreStaging, HealthStaging, KitchenStaging } from '../schemas/operations/staging'
@@ -29,14 +30,8 @@ function verifyEvidenceFields(operation: Operation, staging: Staging, receipt: R
   if (!matchesStaging(operation, staging) || receipt.operationId !== staging.operationId
     || receipt.profileId !== staging.profileId || receipt.operationType !== staging.operationType
     || receipt.domain !== staging.domain || receipt.schemaVersion !== staging.schemaVersion
-    || receipt.fencingToken > operation.fencingToken || receipt.effects.length !== staging.payload.length) {
+    || receipt.fencingToken > operation.fencingToken || !matchesEffects(staging, receipt.effects)) {
     throw new DomainError('RECOVERY_REQUIRED')
-  }
-  const changes = new Map(staging.payload.map(change => [refKey(change), change]))
-  for (const effect of receipt.effects) {
-    const change = changes.get(refKey(effect))
-    if (!change || change.action !== effect.action || change.expectedRevision !== effect.previousRevision
-      || change.record.revision !== effect.resultingRevision) throw new DomainError('RECOVERY_REQUIRED')
   }
 }
 
