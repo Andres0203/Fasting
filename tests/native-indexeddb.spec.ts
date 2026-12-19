@@ -8,7 +8,7 @@ import { build } from 'vite'
 declare global {
   interface Window {
     writeFromSnapshot: () => Promise<unknown>
-    RitmoRepositories: typeof import('../apps/fasting/src/data/databases/local')
+    RitmoRepositories: typeof import('./fixtures/migrations')
   }
 }
 
@@ -32,7 +32,7 @@ const test = base.extend({
 test.use({ serviceWorkers: 'block' })
 
 test.beforeAll(async () => {
-  const entry = fileURLToPath(new URL('../apps/fasting/src/data/databases/local.ts', import.meta.url))
+  const entry = fileURLToPath(new URL('./fixtures/migrations.ts', import.meta.url))
   const result = await build({
     configFile: false,
     logLevel: 'error',
@@ -318,4 +318,64 @@ test('detecta filas fuera del índice y mantiene las tres bases aisladas', async
     [{ table: 'profiles', checked: 1, invalid: 0 }, { table: 'measurements', checked: 1, invalid: 1 }],
     [{ table: 'dietaryPreferences', checked: 1, invalid: 0 }],
   ])
+})
+
+test('migra 1→3 en IndexedDB nativo y conserva el registro tras reabrir', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { migrateDatabase, migrationFixture, openDatabase, originalRow } = window.RitmoRepositories
+    const definition = migrationFixture('native-migration')
+    const initial = await openDatabase(definition, 1)
+    await initial.db.table('entries').add(originalRow)
+    await migrateDatabase(definition, 3)
+    const closed = !initial.db.isOpen()
+    const final = await openDatabase(definition, 3)
+    try {
+      return {
+        closed, version: final.db.backendDB().version,
+        rows: await final.db.table('entries').where('stage').equals(3).toArray(),
+        history: await final.db.table('history').toArray(),
+      }
+    } finally {
+      final.close()
+    }
+  })
+  expect(result).toEqual({
+    closed: true, version: 30,
+    rows: [{ id: 'fixture', label: 'synthetic', stage: 3 }],
+    history: [{ id: 'v2' }, { id: 'v3' }],
+  })
+})
+
+test('revierte tablas, índices y filas en Chromium nativo y admite un reintento', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { migrateDatabase, migrationFixture, openDatabase, originalRow } = window.RitmoRepositories
+    const name = 'native-migration-rollback'
+    const definition = migrationFixture(name)
+    const initial = await openDatabase(definition, 1)
+    await initial.db.table('entries').add(originalRow)
+    initial.close()
+
+    const failure = await migrateDatabase(migrationFixture(name, 'UnknownError'), 3)
+      .then(() => null, error => ({ code: error.code, message: error.message }))
+    const restored = await openDatabase(definition, 1)
+    const native = restored.db.backendDB()
+    const rolledBack = {
+      version: native.version, stores: [...native.objectStoreNames],
+      indexes: [...native.transaction('entries').objectStore('entries').indexNames],
+      rows: await restored.db.table('entries').toArray(),
+    }
+    restored.close()
+
+    await migrateDatabase(definition, 3)
+    await migrateDatabase(definition, 3)
+    const final = await openDatabase(definition, 3)
+    try {
+      return { failure, rolledBack, history: await final.db.table('history').toArray() }
+    } finally {
+      final.close()
+    }
+  })
+  expect(result.failure).toMatchObject({ code: 'TRANSACTION_FAILED', message: expect.not.stringContaining('synthetic migration detail') })
+  expect(result.rolledBack).toEqual({ version: 10, stores: ['entries'], indexes: [], rows: [{ id: 'fixture', label: 'synthetic' }] })
+  expect(result.history).toEqual([{ id: 'v2' }, { id: 'v3' }])
 })
