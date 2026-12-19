@@ -355,3 +355,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 
 
 2026-12-18 — PR #4 integrado por squash (332be812e5e84e07b3a913bb5ec09abc2e62c14b). 1.4B.3B y 1.4B.3B.1 cerradas. Siguiente [1.4B.3C — Validación integral de repositorios](docs/tasks/1.4B.3C-repository-validation.md), preparada sin ejecutar, centrada en huecos de cobertura y persistencia nativa. WebKit/Safari/iPhone, recuperación entre bases y auditoría pendientes. No datos reales ni despliegue.
+
+
+2026-12-18 — PR #5 integrado por squash (29775120ca2ce2c9315e3c3c1133ffd6281a15f8). 1.4B.3C cerrada. Siguiente 1.4B.4: definición de contratos de migraciones, borradores y recuperación antes de implementar. D01–D19 vigentes. WebKit bloqueado por HTTP 403; Safari/iPhone, cierre forzado, suspensión y desalojo pendientes. No datos reales ni despliegue.
