@@ -1,6 +1,7 @@
 import type Dexie from 'dexie'
 import type { ZodType } from 'zod'
 import { storageError } from '../errors/storage-error'
+import { readVersioned } from '../operations/validation'
 import { operationSchema } from '../schemas/operations/operation'
 import { healthStagingSchema, kitchenStagingSchema } from '../schemas/operations/staging'
 import { healthReceiptSchema, kitchenReceiptSchema } from '../schemas/operations/receipts'
@@ -43,6 +44,18 @@ export interface IntegrityTableResult {
   invalid: number
 }
 
+const operationTables = new Set(['operations', 'operationStaging', 'operationReceipts'])
+
+function validRow(table: string, schema: ZodType, row: unknown) {
+  if (!operationTables.has(table)) return schema.safeParse(row).success
+  try {
+    readVersioned(schema, row)
+    return true
+  } catch {
+    return false
+  }
+}
+
 export async function inspectIntegrity(db: Dexie, domain: keyof typeof schemas, check: () => void) {
   try {
     check()
@@ -54,7 +67,7 @@ export async function inspectIntegrity(db: Dexie, domain: keyof typeof schemas, 
         // An unfiltered table cursor includes rows absent from secondary indexes.
         await db.table<unknown>(table).each(row => {
           result.checked++
-          if (!schema.safeParse(row).success) result.invalid++
+          if (!validRow(table, schema, row)) result.invalid++
         })
         results.push(result)
       }

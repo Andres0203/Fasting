@@ -66,3 +66,30 @@ export const migrationRecords = {
     baseRevisions: { profile: 1, record: 1 }, payload: { excludedFoods: [] }, ...syntheticMetadata,
   },
 }
+
+export { canonicalJson, sha256 } from '../../apps/fasting/src/data/operations/canonical'
+export { insertReceiptInTransaction } from '../../apps/fasting/src/data/repositories/operations/receipt-internal'
+
+const syntheticOperationId = '33333333-3333-4333-8333-333333333333'
+export const operationInput = {
+  id: syntheticOperationId, profileId, type: 'profile_update' as const,
+  intent: {
+    health: { sourceDrafts: [{ id: draftId, revision: 1 }],
+      targets: [{ entityType: 'profile' as const, entityId: profileId, action: 'create' as const, expectedRevision: null }] },
+    kitchen: null,
+    core: { sourceDrafts: [],
+      targets: [{ entityType: 'routine_preference' as const, entityId: profileId, action: 'create' as const, expectedRevision: null }] },
+  },
+}
+
+const operationFields = { operationId: syntheticOperationId, profileId, operationType: operationInput.type, schemaVersion: 1 } as const
+export const prepareHealthInput = {
+  ...operationFields, domain: 'health' as const, sourceDrafts: [{ id: draftId, revision: 1 }],
+  payload: [{ ...operationInput.intent.health.targets[0], record: migrationRecords.profile }],
+}
+export const prepareCoreInput = {
+  ...operationFields, domain: 'core' as const, sourceDrafts: [],
+  payload: [{ ...operationInput.intent.core.targets[0], record: {
+    profileId, routineType: null, usualWakeTime: null, usualSleepTime: null, usualMealCount: 3, ...syntheticMetadata,
+  } }],
+}

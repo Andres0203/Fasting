@@ -576,3 +576,113 @@ test('mantiene Kitchen v1 ante bloqueo y rollback del segundo store y admite rei
     tables: ['dietaryPreferences', 'drafts'], version: 20 })
   expect(result.draft).toEqual(result.expected)
 })
+
+test('prepara desde dos pestañas y conserva el staging y comprobante inmutables al reabrir', async ({ page, context }) => {
+  const unexpectedRequests: string[] = []
+  context.on('request', request => {
+    if (!request.url().startsWith(origin + '/')) unexpectedRequests.push(request.url())
+  })
+  const initial = await page.evaluate(async () => {
+    const { operationInput, openCore } = window.RitmoRepositories
+    const core = await openCore()
+    try {
+      return await core.operations.create(operationInput)
+    } finally {
+      core.close()
+    }
+  })
+  const other = await context.newPage()
+  await other.goto(origin)
+  const outcomes = await Promise.all([page, other].map(document => document.evaluate(async operation => {
+    const { openCore, openHealth, prepareCoreInput, prepareHealthInput } = window.RitmoRepositories
+    const [core, health] = await Promise.all([openCore(), openHealth()])
+    try {
+      const [local, sensitive] = await Promise.all([
+        core.operationStaging.prepare(operation.revision, prepareCoreInput),
+        health.operationStaging.prepare(operation, prepareHealthInput),
+      ])
+      return { local, sensitive }
+    } finally {
+      core.close()
+      health.close()
+    }
+  }, initial)))
+  expect(outcomes[0]).toEqual(outcomes[1])
+
+  const result = await other.evaluate(async operation => {
+    const {
+      definitions, openDatabase, openCore, openHealth, openKitchen, canonicalJson, sha256,
+      insertReceiptInTransaction, prepareHealthInput,
+    } = window.RitmoRepositories
+    const [core, health, kitchen, native] = await Promise.all([
+      openCore(), openHealth(), openKitchen(), openDatabase(definitions.health, 2),
+    ])
+    try {
+      const staged = await health.operationStaging.get(operation.id)
+      const hash = await sha256(canonicalJson(staged))
+      const receipt = {
+        operationId: operation.id, profileId: operation.profileId, operationType: operation.type, schemaVersion: 1,
+        domain: 'health', stagingHash: hash, appliedAt: '2026-12-18T12:00:00Z', fencingToken: 1,
+        effects: [{ entityType: 'profile', entityId: operation.profileId, action: 'create', previousRevision: null, resultingRevision: 1 }],
+      } as const
+      const input = { ...receipt, effects: [...receipt.effects] }
+      const table = native.db.table('operationReceipts')
+      const insert = () => native.db.transaction('rw', table, tx => insertReceiptInTransaction(tx, input))
+      const first = await insert()
+      const repeated = await insert()
+      const changed = await native.db.transaction('rw', table, tx => insertReceiptInTransaction(tx, {
+        ...input, fencingToken: 2,
+      })).then(() => null, error => error.code)
+
+      // Synthetic evidence only. No lease was acquired and no profile was written.
+      await health.operationReceipts.verify({ ...operation, fencingToken: 2 })
+      const conflicting = await health.operationStaging.prepare(operation, {
+        ...prepareHealthInput, payload: prepareHealthInput.payload.map(change => ({
+          ...change, record: { ...change.record, heightCm: 172 },
+        })),
+      }).then(() => null, error => error.code)
+      const coreRecord = await core.operations.get(operation.id)
+      return {
+        changed, conflicting, repeated: canonicalJson(first) === canonicalJson(repeated),
+        coreRevision: coreRecord.revision, coreContainsDigest: canonicalJson(coreRecord).includes(hash),
+        coreContainsHealth: canonicalJson(coreRecord).includes('heightCm'),
+        kitchenCount: (await kitchen.operationStaging.listByProfile(operation.profileId)).length,
+        definitive: await health.profiles.get(operation.profileId).then(() => null, error => error.code),
+      }
+    } finally {
+      for (const connection of [core, health, kitchen, native]) connection.close()
+    }
+  }, initial)
+  expect(result).toEqual({
+    changed: 'RECOVERY_REQUIRED', conflicting: 'CONFLICT', repeated: true, coreRevision: 2,
+    coreContainsDigest: false, coreContainsHealth: false, kitchenCount: 0, definitive: 'NOT_FOUND',
+  })
+  const updates = await Promise.all([page, other].map(document => document.evaluate(async id => {
+    const core = await window.RitmoRepositories.openCore()
+    try {
+      return await core.operations.updateExecution(id, 2, { lastErrorCode: 'STORAGE_UNAVAILABLE' })
+        .then(operation => ({ revision: operation.revision }), error => ({ code: error.code }))
+    } finally {
+      core.close()
+    }
+  }, initial.id)))
+  expect(updates).toEqual(expect.arrayContaining([{ revision: 3 }, { code: 'CONFLICT' }]))
+  await other.reload()
+  const persisted = await other.evaluate(async operation => {
+    const { openCore, openHealth } = window.RitmoRepositories
+    const [core, health] = await Promise.all([openCore(), openHealth()])
+    try {
+      await health.operationReceipts.verify({ ...operation, fencingToken: 2 })
+      return {
+        local: await core.operationStaging.get(operation.id),
+        sensitive: await health.operationStaging.get(operation.id),
+        receiptCount: (await health.operationReceipts.listByProfile(operation.profileId)).length,
+      }
+    } finally {
+      core.close()
+      health.close()
+    }
+  }, initial)
+  expect(persisted).toEqual({ ...outcomes[0], receiptCount: 1 })
+  expect(unexpectedRequests).toEqual([])
+})
