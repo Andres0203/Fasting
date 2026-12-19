@@ -348,25 +348,31 @@ test('migra 1→3 en IndexedDB nativo y conserva el registro tras reabrir', asyn
 
 test('revierte tablas, índices y filas en Chromium nativo y admite un reintento', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { migrateDatabase, migrationFixture, openDatabase, originalRow } = window.RitmoRepositories
+    const { migrateDatabase, migrationFixture, observeMigration, openDatabase, originalRow } = window.RitmoRepositories
     const name = 'native-migration-rollback'
     const definition = migrationFixture(name)
     const initial = await openDatabase(definition, 1)
     await initial.db.table('entries').add(originalRow)
-    initial.close()
 
-    const failure = await migrateDatabase(migrationFixture(name, 'UnknownError'), 3)
+    const failed = observeMigration(factory => migrateDatabase(migrationFixture(name, 'UnknownError'), 3, factory))
+    const failure = await failed.result
       .then(() => null, error => ({ code: error.code, message: error.message }))
+      .finally(() => initial.close())
+    await failed.terminal
     const restored = await openDatabase(definition, 1)
-    const native = restored.db.backendDB()
-    const rolledBack = {
-      version: native.version, stores: [...native.objectStoreNames],
-      indexes: [...native.transaction('entries').objectStore('entries').indexNames],
-      rows: await restored.db.table('entries').toArray(),
+    let rolledBack
+    try {
+      const native = restored.db.backendDB()
+      const entries = restored.db.table('entries')
+      rolledBack = await restored.db.transaction('rw', entries, async tx => ({
+        version: native.version, stores: [...native.objectStoreNames],
+        indexes: [...tx.idbtrans.objectStore('entries').indexNames],
+        rows: await entries.toArray(),
+      }))
+      await migrateDatabase(definition, 3)
+    } finally {
+      restored.close()
     }
-    restored.close()
-
-    await migrateDatabase(definition, 3)
     await migrateDatabase(definition, 3)
     const final = await openDatabase(definition, 3)
     try {
@@ -382,42 +388,52 @@ test('revierte tablas, índices y filas en Chromium nativo y admite un reintento
 
 test('IndexedDB nativo revierte un aborto explícito y preserva el rechazo de un bloqueo tardío', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { migrateDatabase, migrationFixture, openDatabase, originalRow } = window.RitmoRepositories
+    const { migrateDatabase, migrationFixture, observeMigration, openDatabase, originalRow } = window.RitmoRepositories
     const definition = migrationFixture('native-migration-event-order')
     const initial = await openDatabase(definition, 1)
     await initial.db.table('entries').add(originalRow)
-    initial.close()
 
-    const abortCode = await migrateDatabase(migrationFixture(definition.name, 'abort'), 3)
-      .then(() => null, error => error.code)
+    const aborted = observeMigration(factory => migrateDatabase(migrationFixture(definition.name, 'abort'), 3, factory))
+    const abortCode = await aborted.result.then(() => null, error => error.code).finally(() => initial.close())
+    await aborted.terminal
     const holder = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open(definition.name, 10)
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
-    const blockedCode = await migrateDatabase(definition, 3)
-      .then(() => null, error => error.code)
-      .finally(() => holder.close())
+    const blocked = observeMigration(factory => migrateDatabase(definition, 3, factory))
+    const blockedCode = await blocked.result.then(() => null, error => error.code).finally(() => holder.close())
+    await blocked.terminal
 
-    // This open queues behind the rejected request. The old version must still be intact.
     const restored = await openDatabase(definition, 1)
-    const db = restored.db.backendDB()
-    const rows = await restored.db.table('entries').toArray()
-    const structure = {
-      version: db.version, stores: [...db.objectStoreNames],
-      indexes: [...db.transaction('entries').objectStore('entries').indexNames],
+    let inspection
+    try {
+      const db = restored.db.backendDB()
+      const entries = restored.db.table('entries')
+      inspection = await restored.db.transaction('rw', entries, async tx => ({
+        rows: await entries.toArray(),
+        structure: {
+          version: db.version, stores: [...db.objectStoreNames],
+          indexes: [...tx.idbtrans.objectStore('entries').indexNames],
+        },
+      }))
+      await migrateDatabase(definition, 3)
+    } finally {
+      restored.close()
     }
-    restored.close()
-    await migrateDatabase(definition, 3)
     const reopened = await openDatabase(definition, 3)
     try {
-      return { abortCode, blockedCode, rows, structure, history: await reopened.db.table('history').toArray() }
+      return {
+        abortCode, blockedCode, ...inspection, history: await reopened.db.table('history').toArray(),
+        aborted: aborted.events, blocked: blocked.events,
+      }
     } finally {
       reopened.close()
     }
   })
   expect(result).toEqual({
     abortCode: 'TRANSACTION_FAILED', blockedCode: 'DATABASE_BLOCKED',
+    aborted: ['upgrade', 'abort', 'AbortError'], blocked: ['blocked', 'upgrade', 'abort', 'AbortError'],
     rows: [{ id: 'fixture', label: 'synthetic' }],
     structure: { version: 10, stores: ['entries'], indexes: [] },
     history: [{ id: 'v2' }, { id: 'v3' }],
@@ -536,7 +552,7 @@ test('migra Health y Kitchen de producción por separado y conserva los registro
 
 test('mantiene Kitchen v1 ante bloqueo y rollback del segundo store y admite reintento en Chromium', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { definitions, migrateKitchen, migrationRecords, openDatabase } = window.RitmoRepositories
+    const { definitions, migrateKitchen, migrationRecords, observeMigration, openDatabase } = window.RitmoRepositories
     const old = await openDatabase(definitions.kitchen, 1)
     await old.db.table('drafts').add(migrationRecords.kitchenDraft)
     old.close()
@@ -545,9 +561,14 @@ test('mantiene Kitchen v1 ante bloqueo y rollback del segundo store y admite rei
       request.onsuccess = () => resolve(request.result)
       request.onerror = () => reject(request.error)
     })
-    const blocked = await migrateKitchen().then(() => null, error => error.code).finally(() => holder.close())
-    const afterBlocked = await openDatabase(definitions.kitchen, 1)
-    afterBlocked.close()
+    const blockedMigration = observeMigration(migrateKitchen)
+    const blocked = await blockedMigration.result.then(() => null, error => error.code).finally(() => holder.close())
+    // A rejected blocked request is still queued by IndexedDB. Separate this
+    // phase from quota injection and later opens using the native terminal event.
+    await blockedMigration.terminal
+    // Observe the version without creating a new read-only connection just
+    // before the next upgrade. Such a connection can still be closing.
+    const afterBlocked = (await indexedDB.databases()).find(database => database.name === definitions.kitchen.name)?.version
 
     const nativeCreate = IDBDatabase.prototype.createObjectStore
     IDBDatabase.prototype.createObjectStore = function (table, options) {
@@ -556,24 +577,39 @@ test('mantiene Kitchen v1 ante bloqueo y rollback del segundo store y admite rei
       }
       return nativeCreate.call(this, table, options)
     }
-    const rollback = await migrateKitchen().then(() => null, error => error.code).finally(() => {
+    const quotaMigration = observeMigration(migrateKitchen)
+    const rollback = await quotaMigration.result.then(() => null, error => error.code).finally(() => {
       IDBDatabase.prototype.createObjectStore = nativeCreate
     })
+    await quotaMigration.terminal
     const restored = await openDatabase(definitions.kitchen, 1)
-    const tables = [...restored.db.backendDB().objectStoreNames]
-    const draft = await restored.db.table('drafts').get(migrationRecords.kitchenDraft.id)
-    restored.close()
-    await migrateKitchen()
+    let inspected
+    try {
+      // Join all earlier reads, including the structural check from openDatabase.
+      // This transaction only reads. Leave versionchange to close the idle client.
+      inspected = await restored.db.transaction('rw', restored.db.tables, async () => ({
+        tables: [...restored.db.backendDB().objectStoreNames],
+        draft: await restored.db.table('drafts').get(migrationRecords.kitchenDraft.id),
+      }))
+      await migrateKitchen()
+    } finally {
+      restored.close()
+    }
 
     const target = await openDatabase(definitions.kitchen, 2)
     try {
-      return { blocked, rollback, tables, draft, expected: migrationRecords.kitchenDraft, version: target.db.backendDB().version }
+      return {
+        blocked, rollback, afterBlocked, ...inspected, expected: migrationRecords.kitchenDraft, version: target.db.backendDB().version,
+        blockedEvents: blockedMigration.events, quotaEvents: quotaMigration.events,
+      }
     } finally {
       target.close()
     }
   })
   expect(result).toMatchObject({ blocked: 'DATABASE_BLOCKED', rollback: 'QUOTA_EXCEEDED',
-    tables: ['dietaryPreferences', 'drafts'], version: 20 })
+    afterBlocked: 10, tables: ['dietaryPreferences', 'drafts'], version: 20,
+    blockedEvents: ['blocked', 'upgrade', 'abort', 'AbortError'], quotaEvents: ['upgrade', 'abort', 'AbortError'],
+  })
   expect(result.draft).toEqual(result.expected)
 })
 
