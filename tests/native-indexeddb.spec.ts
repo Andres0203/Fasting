@@ -791,3 +791,98 @@ test('revierte Kitchen al fallar el comprobante y reconoce un reintento después
   })
   expect(recovered).toEqual({ status: 'already_applied', receipts: 1 })
 })
+
+test('Core serializa dos pestañas y reconoce el comprobante con contexto vigente tras recargar', async ({ page, context }) => {
+  const requests: string[] = []
+  context.on('request', request => {
+    if (!request.url().startsWith(origin + '/')) requests.push(request.url())
+  })
+  await page.evaluate(async () => {
+    const { definitions, openDatabase, coreFixture, coreRoutine } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    try {
+      await core.db.table('operations').add(coreFixture('update').operation)
+      await core.db.table('preferences').add({ ...coreRoutine, metricsHidden: true, revision: 1, usualMealCount: null })
+    } finally {
+      core.close()
+    }
+  })
+  const other = await context.newPage()
+  await other.goto(origin)
+  const results = await Promise.all([page, other].map(document => document.evaluate(async () => {
+    const { applySyntheticCore, definitions, openDatabase, coreFixture } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    try {
+      return await applySyntheticCore(core.db, coreFixture('update').context)
+        .then(status => status, error => error.code)
+    } finally {
+      core.close()
+    }
+  })))
+  expect(results.sort()).toEqual(['CONFLICT', 'applied'])
+  await page.close()
+  await other.reload()
+  const persisted = await other.evaluate(async () => {
+    const { definitions, openDatabase, coreId, coreProfileId, coreFixture, applySyntheticCore, verifyLocalCore } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    try {
+      const operation = await core.db.table('operations').get(coreId)
+      await verifyLocalCore(core.db, coreId)
+      return {
+        status: await applySyntheticCore(core.db, { ...coreFixture('update').context, operation }),
+        revision: operation.revision,
+        receipt: operation.coreReceipt.domain,
+        metrics: await core.db.table('preferences').get(coreProfileId).then(row => row.metricsHidden),
+        consent: await core.db.table('consents').count(),
+        state: await core.db.table('appState').count(),
+        databases: (await indexedDB.databases()).map(db => db.name),
+      }
+    } finally {
+      core.close()
+    }
+  })
+  expect(persisted).toEqual({
+    status: 'already_applied', revision: 5, receipt: 'core', metrics: true, consent: 0, state: 0,
+    databases: ['ritmo-core'],
+  })
+  expect(requests).toEqual([])
+})
+
+test('Core revierte la preferencia ya escrita si falla la actualización de operación y comprobante', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const { definitions, openDatabase, coreFixture, coreId, applySyntheticCore } = window.RitmoRepositories
+    const core = await openDatabase(definitions.core, 1)
+    const { context, operation } = coreFixture()
+    try {
+      await core.db.table('operations').add(operation)
+      const add = IDBObjectStore.prototype.add
+      const put = IDBObjectStore.prototype.put
+      let written = false
+      let writtenBeforeFailure = false
+      IDBObjectStore.prototype.add = function (value, key) {
+        const request = add.call(this, value, key)
+        if (this.name === 'preferences') request.addEventListener('success', () => { written = true })
+        return request
+      }
+      IDBObjectStore.prototype.put = function (value, key) {
+        if (this.name === 'operations') {
+          writtenBeforeFailure = written
+          throw new DOMException('Synthetic quota Core', 'QuotaExceededError')
+        }
+        return put.call(this, value, key)
+      }
+      const failure = await applySyntheticCore(core.db, context).then(() => null, error => error.code).finally(() => {
+        IDBObjectStore.prototype.add = add
+        IDBObjectStore.prototype.put = put
+      })
+      const restored = await core.db.table('operations').get(coreId)
+      const preferences = await core.db.table('preferences').count()
+      const retried = await applySyntheticCore(core.db, context)
+      return { failure, writtenBeforeFailure, restored, original: operation, preferences, retried }
+    } finally {
+      core.close()
+    }
+  })
+  expect(result).toMatchObject({ failure: 'QUOTA_EXCEEDED', writtenBeforeFailure: true, preferences: 0, retried: 'applied' })
+  expect(result.restored).toEqual(result.original)
+})
