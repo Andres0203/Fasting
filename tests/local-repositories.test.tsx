@@ -170,6 +170,7 @@ describe('repositorios locales', () => {
     const [health, core, kitchen] = await Promise.all([
       tracked(openHealth(options())), tracked(openCore(options())), tracked(openKitchen(options())),
     ])
+    const app = await core.appState.create({ ...initialAppState, onboardingVersion: 1 })
     const goal = await health.goals.create({
       profileId, id: syntheticId(1), type: 'reduce_fat', priority: 1, status: 'active',
       targetValue: 75, targetUnit: 'kg', targetDate: null,
@@ -192,6 +193,7 @@ describe('repositorios locales', () => {
     const streaks = await core.metricVisibility.create({ profileId, metricKey: 'streaks', visible: false })
     const dietary = await kitchen.dietaryPreferences.create(diet)
     expect(await health.goals.byStatus(profileId, 'active')).toEqual([goal])
+    expect(await health.goals.get(goal.id)).toEqual(goal)
     expect(await health.goals.byStatus(anotherProfileId, 'active')).toEqual([])
     expect(await health.fastingPreferences.get(profileId)).toEqual(fasting)
     expect(await health.healthProfiles.get(profileId)).toEqual(healthProfile)
@@ -201,10 +203,29 @@ describe('repositorios locales', () => {
     expect(await kitchen.dietaryPreferences.get(profileId)).toEqual(dietary)
 
     now = t1
+    const updated = await Promise.all([
+      core.appState.update('app', app.revision, { onboardingStatus: 'in_progress', onboardingStep: 4 }),
+      core.preferences.update(profileId, preferences.revision, { metricsHidden: true }),
+      core.appearance.update(profileId, appearance.revision, { theme: 'dark' }),
+      health.measurements.update(measurement.id, measurement.revision, { value: 79 }),
+      health.fastingPreferences.update(profileId, fasting.revision, { mode: 'disabled', fastingMinutes: null, usualStartTime: null }),
+      health.healthProfiles.update(profileId, healthProfile.revision, { sleepQuality: 4 }),
+      kitchen.dietaryPreferences.update(profileId, dietary.revision, { allergies: ['Ejemplo sintético'] }),
+    ])
+    const metadata = { revision: 2, createdAt: t0, updatedAt: t1 }
+    expect(updated).toEqual([
+      { ...app, ...metadata, onboardingStatus: 'in_progress', onboardingStep: 4 },
+      { ...preferences, ...metadata, metricsHidden: true },
+      { ...appearance, ...metadata, theme: 'dark' },
+      { ...measurement, ...metadata, value: 79 },
+      { ...fasting, ...metadata, mode: 'disabled', fastingMinutes: null, usualStartTime: null },
+      { ...healthProfile, ...metadata, sleepQuality: 4 },
+      { ...dietary, ...metadata, allergies: ['Ejemplo sintético'] },
+    ])
     expect(await health.profiles.update(profileId, 1, { displayName: 'Ejemplo' })).toMatchObject({
       id: profileId, displayName: 'Ejemplo', createdAt: t0, updatedAt: t1, revision: 2,
     })
-    expect(await health.measurements.get(measurement.id)).toEqual(measurement)
+    expect(await health.measurements.get(measurement.id)).toEqual(updated[3])
     expect(await core.metricVisibility.update([profileId, 'streaks'], 1, { visible: true })).toMatchObject({
       profileId, metricKey: 'streaks', visible: true, revision: 2,
     })
@@ -217,6 +238,37 @@ describe('repositorios locales', () => {
     expect(kitchen).not.toHaveProperty('profiles')
     expect(kitchen).not.toHaveProperty('drafts')
     expect(core).not.toHaveProperty('operations')
+  })
+
+  it('valida claves compuestas, conserva identidad y aísla perfiles y categorías', async () => {
+    const core = await tracked(openCore(options()))
+    const key = [profileId, 'streaks'] as const
+    const metrics = core.metricVisibility
+    const local = { profileId, metricKey: 'streaks', visible: false } as const
+    await expect(metrics.get([...key])).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    const saved = await metrics.create(local)
+    const other = await metrics.create({ ...local, profileId: anotherProfileId, visible: true })
+    const sameProfile = await metrics.create({ ...local, metricKey: 'hydration' })
+    expect(await metrics.get([...key])).toEqual(saved)
+    expect(await metrics.byProfile(profileId)).toEqual([sameProfile, saved])
+    expect(await metrics.byProfile(anotherProfileId)).toEqual([other])
+    await expect(metrics.create({ ...local, visible: true })).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(metrics.get(['invalid', 'streaks'])).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    const reassignment = { profileId: anotherProfileId, metricKey: 'hydration', visible: true }
+    await expect(metrics.update([...key], 1, reassignment)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    const changed = await metrics.update([...key], 1, { visible: true })
+    await expect(metrics.update([...key], 1, { visible: false })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await metrics.get([...key])).toEqual(changed)
+
+    await expect(core.consents.get(profileId, coreKey)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(core.consents.initialize(profileId, '')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
+    expect(await core.consents.byProfile(profileId)).toEqual([])
+    await core.consents.initialize(profileId, policy)
+    await core.consents.initialize(anotherProfileId, policy)
+    await core.consents.change(profileId, coreKey, 1, true, policy)
+    await expect(core.consents.change(profileId, coreKey, 1, false, policy)).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(await core.consents.get(anotherProfileId, coreKey)).toMatchObject({ enabled: false, revision: 1 })
+    expect(await core.consentEvents.byProfile(anotherProfileId)).toEqual([])
   })
 
   it('distingue ausencia, duplicado, corrupción en lectura y entradas inválidas', async () => {
