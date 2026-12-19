@@ -352,3 +352,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 2026-12-18 — PR #3 integrado por squash (263371d8fb295b511364acc05ec563d571bd7d92). 1.4B.3A y 1.4B.3A.1 cerradas, D18–D19 y F-01 incorporadas. Siguiente [1.4B.3B — Bases Dexie y repositorios](docs/tasks/1.4B.3B-local-repositories.md), preparada sin ejecutar. Las tres tablas de operaciones/borradores se reservan estructuralmente sin escritura hasta 1.4B.4. No despliegue ni datos reales. WebKit/Safari/iPhone y auditoría integral pendientes.
 
 **1.4B.3B — Bases Dexie y repositorios.** Implementación en revisión. Las tres bases se abren por solicitud explícita y el shell aún no las utiliza. [API, verificación y límites](docs/tasks/1.4B.3B-local-repositories.md#implementación-para-revisión).
+
+
+2026-12-18 — PR #4 integrado por squash (332be812e5e84e07b3a913bb5ec09abc2e62c14b). 1.4B.3B y 1.4B.3B.1 cerradas. Siguiente [1.4B.3C — Validación integral de repositorios](docs/tasks/1.4B.3C-repository-validation.md), preparada sin ejecutar, centrada en huecos de cobertura y persistencia nativa. WebKit/Safari/iPhone, recuperación entre bases y auditoría pendientes. No datos reales ni despliegue.
