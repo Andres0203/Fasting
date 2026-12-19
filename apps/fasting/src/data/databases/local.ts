@@ -1,4 +1,6 @@
 import type Dexie from 'dexie'
+import { draftRepository } from '../repositories/drafts'
+import { healthDraftSchema, healthFormKeys, kitchenDraftSchema, kitchenFormKeys } from '../schemas/drafts'
 import { coreRepositories, healthRepositories, kitchenRepositories } from '../repositories/entities'
 import { inspectIntegrity } from './integrity'
 import type { DatabaseDefinition } from '../migrations/schema'
@@ -41,5 +43,11 @@ async function connect<T>(domain: keyof typeof stores, options: StorageOptions,
 }
 
 export const openCore = (options: StorageOptions = {}) => connect('core', options, coreRepositories)
-export const openHealth = (options: StorageOptions = {}) => connect('health', options, healthRepositories)
-export const openKitchen = (options: StorageOptions = {}) => connect('kitchen', options, kitchenRepositories)
+export const openHealth = (options: StorageOptions = {}) => connect('health', options, (db, config, check) => ({
+  ...healthRepositories(db, config, check),
+  drafts: draftRepository(db, config, check, healthDraftSchema, healthFormKeys),
+}))
+export const openKitchen = (options: StorageOptions = {}) => connect('kitchen', options, (db, config, check) => ({
+  ...kitchenRepositories(db, config, check),
+  drafts: draftRepository(db, config, check, kitchenDraftSchema, kitchenFormKeys),
+}))
