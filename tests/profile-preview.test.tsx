@@ -1,6 +1,7 @@
 // @vitest-environment node
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
+import { IDBFactory, IDBKeyRange, IDBObjectStore } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { resolvePendingChanges } from '../apps/fasting/src/changes/pending-changes'
 import { openProfilePreview } from '../apps/fasting/src/domain/profile/preview'
 
 let factory: IDBFactory
@@ -10,7 +11,7 @@ beforeEach(() => {
   vi.stubGlobal('indexedDB', factory)
   vi.stubGlobal('IDBKeyRange', IDBKeyRange)
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
 it('crea solo la muestra explícita y conserva el perfil con guardado local', async () => {
   const first = await openProfilePreview()
@@ -83,6 +84,46 @@ it('conserva un borrador de ayuno incompleto si falla la validación definitiva'
     await recovered.discard()
     expect((await preview.editor('fasting_preferences')).recovered).toBeNull()
   } finally {
+    preview.close()
+  }
+})
+
+it('no continúa la navegación si falla IndexedDB al descartar y recupera la edición al ocultar la página', async () => {
+  const preview = await openProfilePreview()
+  const background = Object.assign(new EventTarget(), { visibilityState: 'hidden' })
+  let detach: (() => void) | undefined
+  try {
+    const original = await preview.startSample()
+    const editor = await preview.editor('personal_profile')
+    detach = editor.bindBackground(background as Document)
+    editor.edit({ displayName: 'Borrador anterior' })
+    background.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(async () => expect((await preview.editor('personal_profile')).recovered)
+      .toMatchObject({ displayName: 'Borrador anterior' }))
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    editor.edit({ displayName: 'Edición que debe conservarse' })
+    vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementationOnce(() => {
+      throw new DOMException('Fallo sintético de cuota', 'QuotaExceededError')
+    })
+    let dirty = true
+    const changes = {
+      hasChanges: () => dirty,
+      async save() { await editor.save(); dirty = false },
+      async discard() { await editor.discard(); dirty = false },
+    }
+    await expect(resolvePendingChanges(changes, 'discard')).rejects.toMatchObject({ code: 'QUOTA_EXCEEDED' })
+    expect(changes.hasChanges()).toBe(true)
+    expect(await preview.profile()).toEqual(original)
+
+    background.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(async () => expect((await preview.editor('personal_profile')).recovered)
+      .toMatchObject({ displayName: 'Edición que debe conservarse' }))
+    await expect(resolvePendingChanges(changes, 'save')).resolves.toBe(true)
+    expect(await preview.profile()).toMatchObject({ displayName: 'Edición que debe conservarse', revision: 2 })
+    expect((await preview.editor('personal_profile')).recovered).toBeNull()
+  } finally {
+    detach?.()
     preview.close()
   }
 })

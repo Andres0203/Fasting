@@ -298,3 +298,107 @@ describe('sesiones de borradores', () => {
     raw.close()
   })
 })
+
+describe('descarte de una sesión de borrador', () => {
+  it('mantiene la edición pendiente si falla el borrado y permite guardarla al navegar', async () => {
+    const db = await connections()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await db.health.drafts.create(personal)
+    const editor = await openDraftSession(db.health.drafts, db, profileId, 'personal_profile')
+    const newer = { ...personal, payload: { displayName: 'Edición aún en memoria' } }
+    editor.edit(newer)
+    vi.spyOn(db.health.drafts, 'discard').mockRejectedValueOnce(new DOMException('Falló el borrado', 'UnknownError'))
+    await expect(editor.discard()).rejects.toMatchObject({ code: 'TRANSACTION_FAILED' })
+    expect(editor.snapshot().pending).toEqual(newer)
+    expect(await db.health.drafts.get(profileId, 'personal_profile')).toMatchObject({ revision: 1 })
+    await editor.beforeNavigation()
+    expect(await db.health.drafts.get(profileId, 'personal_profile'))
+      .toMatchObject({ revision: 2, payload: newer.payload })
+  })
+
+  it('cancela el debounce y espera la última revisión de una escritura en curso', async () => {
+    const db = await connections()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await db.health.drafts.create(personal)
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const update = db.health.drafts.update
+    const written = vi.spyOn(db.health.drafts, 'update').mockImplementationOnce(async (expected, input) => {
+      started.resolve()
+      await resume.promise
+      return update(expected, input)
+    })
+    const removed = vi.spyOn(db.health.drafts, 'discard')
+    const editor = await openDraftSession(db.health.drafts, db, profileId, 'personal_profile')
+    editor.edit({ ...personal, payload: { displayName: 'Escritura en curso' } })
+    await vi.advanceTimersByTimeAsync(750)
+    await started.promise
+    editor.edit({ ...personal, payload: { displayName: 'Edición en espera' } })
+    // The second timer registers behind the write already in progress.
+    await vi.advanceTimersByTimeAsync(750)
+    const discard = editor.discard()
+    expect(removed).not.toHaveBeenCalled()
+    resume.resolve()
+    await discard
+    await vi.advanceTimersByTimeAsync(750)
+
+    expect(written).toHaveBeenCalledOnce()
+    expect(removed).toHaveBeenCalledWith(profileId, 'personal_profile', expect.objectContaining({ revision: 2 }))
+    expect(await db.health.drafts.get(profileId, 'personal_profile')).toBeNull()
+  })
+
+  it('espera el borrado antes de liberar el guardado de navegación y el segundo plano', async () => {
+    const db = await connections()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    await db.health.drafts.create(personal)
+    const editor = await openDraftSession(db.health.drafts, db, profileId, 'personal_profile')
+    const started = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    const remove = db.health.drafts.discard
+    const removed = vi.spyOn(db.health.drafts, 'discard').mockImplementationOnce(async (...args) => {
+      started.resolve()
+      await resume.promise
+      return remove(...args)
+    })
+    const written = vi.spyOn(db.health.drafts, 'update')
+    const document = Object.assign(new EventTarget(), { visibilityState: 'hidden' as const })
+    const detach = editor.bindBackgroundFlush(document)
+    try {
+      editor.edit({ ...personal, payload: { displayName: 'Edición a descartar' } })
+      const discard = editor.discard()
+      await started.promise
+      expect(editor.discard()).toBe(discard)
+      expect(() => editor.edit(personal)).toThrow(expect.objectContaining({ code: 'CONFLICT' }))
+      const navigated = vi.fn()
+      const navigation = editor.beforeNavigation().then(navigated)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(navigated).not.toHaveBeenCalled()
+      expect(written).not.toHaveBeenCalled()
+      resume.resolve()
+      await Promise.all([discard, navigation])
+      expect(navigated).toHaveBeenCalledOnce()
+      expect(removed).toHaveBeenCalledOnce()
+      expect(await db.health.drafts.get(profileId, 'personal_profile')).toBeNull()
+      expect(editor.snapshot()).toMatchObject({ pending: null, persisted: null })
+    } finally {
+      resume.resolve()
+      detach()
+    }
+  })
+
+  it('conserva la revisión de otra sesión y la edición local si falla el CAS de descarte', async () => {
+    const db = await connections()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const first = await db.health.drafts.create(personal)
+    const editor = await openDraftSession(db.health.drafts, db, profileId, 'personal_profile')
+    const local = { ...personal, payload: { displayName: 'Edición local' } }
+    editor.edit(local)
+    const other = await db.health.drafts.update(first, { ...personal, payload: { displayName: 'Edición en otra sesión' } })
+
+    await expect(editor.discard()).rejects.toMatchObject({ code: 'CONFLICT' })
+    await vi.advanceTimersByTimeAsync(750)
+    expect(editor.snapshot()).toMatchObject({ status: 'conflict', pending: local })
+    expect(await db.health.drafts.get(profileId, 'personal_profile')).toEqual(other)
+  })
+})

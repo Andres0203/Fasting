@@ -91,10 +91,7 @@ export async function openProfilePreview() {
         edit(payload: Payload<K>) {
           session.edit({ profileId: sampleId, formKey: key, id, baseRevisions, payload } as DraftInput<Key>)
         },
-        async discard() {
-          const latest = await session.stopPending()
-          if (latest) await drafts.discard(sampleId, key, latest)
-        },
+        discard: session.discard,
         async save() {
           await session.flush()
           const draft = session.snapshot().persisted

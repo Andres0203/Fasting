@@ -27,6 +27,7 @@ export async function openDraftSession<K extends DraftFormKey>(
   let pending: DraftInput<K> | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let active: Promise<void> | undefined
+  let discarding: Promise<void> | undefined
 
   function stopTimer() {
     clearTimeout(timer)
@@ -62,19 +63,57 @@ export async function openDraftSession<K extends DraftFormKey>(
   }
 
   async function flush() {
+    if (discarding) return discarding
     stopTimer()
     if (active) await active
-    if (status === 'conflict') throw new DomainError('CONFLICT')
-    while (pending) {
+    for (;;) {
+      if (discarding) return discarding
+      if (status === 'conflict') throw new DomainError('CONFLICT')
+      if (!pending) return
       stopTimer()
       await saveOnce(pending)
     }
+  }
+
+  function scheduleSave() {
+    stopTimer()
+    if (!pending || status === 'conflict') return
+    const scheduled = pending
+    timer = setTimeout(() => {
+      timer = undefined
+      const prior = active ?? Promise.resolve()
+      void prior.then(() => {
+        if (!discarding && pending === scheduled) return saveOnce(scheduled)
+      }).catch(() => { /* Failure stays available in the session snapshot. */ })
+    }, draftDebounceMs)
+  }
+
+  function discard() {
+    if (discarding) return discarding
+    stopTimer()
+    discarding = (async () => {
+      // A write already admitted by the repository must finish before the discard CAS.
+      await active?.catch(() => {})
+      if (persisted) await repository.discard(profileId, formKey, persisted)
+      persisted = null
+      pending = null
+      status = 'saved'
+      errorCode = null
+    })().catch(error => {
+      const failure = storageError(error, 'TRANSACTION_FAILED')
+      errorCode = failure.code
+      status = failure.code === 'CONFLICT' ? 'conflict' : 'error'
+      scheduleSave()
+      throw failure
+    }).finally(() => { discarding = undefined })
+    return discarding
   }
 
   return {
     snapshot: () => structuredClone({ status, errorCode, persisted, pending }),
     hasChanges: () => pending !== null,
     edit(input: DraftInput<K>) {
+      if (discarding) throw new DomainError('CONFLICT')
       const currentId = persisted?.id ?? pending?.id
       if (input.profileId !== profileId || input.formKey !== formKey || (currentId && input.id !== currentId)) {
         throw new DomainError('VALIDATION_ERROR')
@@ -84,26 +123,11 @@ export async function openDraftSession<K extends DraftFormKey>(
       } catch {
         throw new DomainError('VALIDATION_ERROR')
       }
-      stopTimer()
-      if (status === 'conflict') return
-      if (!active) status = 'pending'
-      const scheduled = pending
-      timer = setTimeout(() => {
-        timer = undefined
-        const prior = active ?? Promise.resolve()
-        void prior.then(() => {
-          if (pending === scheduled) return saveOnce(scheduled)
-        }).catch(() => { /* Failure stays available in the session snapshot. */ })
-      }, draftDebounceMs)
+      if (!active && status !== 'conflict') status = 'pending'
+      scheduleSave()
     },
     flush,
-    async stopPending() {
-      stopTimer()
-      pending = null
-      // A write already admitted by the repository must finish before a discard CAS.
-      await active?.catch(() => {})
-      return persisted
-    },
+    discard,
     beforeNavigation: flush,
     bindBackgroundFlush(document: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>) {
       const onVisibility = () => {
