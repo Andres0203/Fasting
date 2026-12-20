@@ -6,6 +6,7 @@ import { checkStructure, declaration, nativeVersion, type DatabaseDefinition } f
 export interface IndexedDBOptions {
   indexedDB?: IDBFactory
   IDBKeyRange?: typeof IDBKeyRange
+  createIfMissing?: boolean
 }
 
 // Ordinary opens can initialize a new database but cannot upgrade an existing one.
@@ -29,7 +30,7 @@ export async function openDatabase(definition: DatabaseDefinition, version: numb
         requested = true
         const request = factory.open(name, requestedVersion)
         request.addEventListener('upgradeneeded', (event) => {
-          if (event.oldVersion === 0 && !failure) return
+          if (event.oldVersion === 0 && options.createIfMissing !== false && !failure) return
           failure ??= new DomainError('SCHEMA_INCOMPATIBLE')
           event.stopImmediatePropagation()
           request.transaction!.abort()
@@ -60,7 +61,14 @@ export async function openDatabase(definition: DatabaseDefinition, version: numb
       })
     })
     await Promise.race([connection.open(), blocked])
-    checkStructure(connection.backendDB(), target.stores)
+    const inspection = checkStructure(connection.backendDB(), target.stores)
+    if (options.createIfMissing === false) {
+      // The compatibility check can be followed immediately by a version upgrade.
+      await new Promise<void>((resolve, reject) => {
+        inspection.addEventListener('complete', () => resolve(), { once: true })
+        inspection.addEventListener('abort', () => reject(inspection.error ?? new DomainError('TRANSACTION_FAILED')), { once: true })
+      })
+    }
     const check = () => {
       if (failure) throw failure
       if (!connection.isOpen()) throw new DomainError('STORAGE_UNAVAILABLE')
