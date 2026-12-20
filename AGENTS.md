@@ -33,3 +33,15 @@ Seguir [HANDOFF.md](HANDOFF.md) al entrar y entregar; consultar [STATUS.md](STAT
 - Una aprobación habilita las acciones derivadas dentro de su alcance: actualizar documentación, verificar cambios, preparar especificaciones y el siguiente prompt, sin pedir confirmaciones intermedias. Continuar hasta entregar un resultado verificable o encontrar un bloqueo real. No limitarse a anunciar el siguiente paso cuando sea ejecutable con las herramientas disponibles.
 - No interpretar autonomía como permiso para fusionar PR, desplegar, usar datos reales, ampliar alcance o alterar contratos aprobados sin la autorización correspondiente. Respetar los controles de seguridad y confirmación de las herramientas.
 - Medir también intervenciones humanas por entrega; reducir aprobaciones redundantes sin reducir validaciones.
+
+
+## Perfil de proyecto y prioridad funcional (aprobado 2026-12-19)
+
+Ritmo es una PWA personal de calidad profesional, perfil ADF Standard por sus datos de salud e integraciones, no un producto comercial. Un usuario; eventual acceso de dos o tres personas se resolverá cuando exista necesidad. No diseñar para escalabilidad masiva, roles empresariales ni multiusuario anticipado.
+
+- Priorizar cortes verticales utilizables: interfaz, lógica, persistencia y pruebas relevantes en una entrega. Reutilizar la infraestructura existente; no ampliarla preventivamente. Una tarea exclusivamente técnica requiere un bloqueo funcional concreto o un riesgo material.
+- Antes de añadir complejidad, justificar necesidad actual, fallo probable relevante o costo significativo de incorporación posterior. Si ninguno aplica, diferir. No crear nuevas fases, documentos ni decisiones numeradas para detalles reversibles.
+- Mantener protección de datos de salud, credenciales, límites de gasto, integridad, respaldo y recuperación; no exigir controles corporativos sin riesgo concreto. Mantener diseño y stack aprobados.
+- Validar temprano en iPhone con datos sintéticos; datos reales y despliegue requieren superar los controles pertinentes y autorización vigente. No confundir pruebas automatizadas con estabilidad demostrada.
+- Medir progreso por funcionalidades utilizables, defectos relevantes, experiencia real, cuota e intervenciones humanas; no por volumen de decisiones o pruebas.
+- La secuencia histórica de infraestructura deja de ser una obligación de ejecución lineal: STATUS registra prioridades vigentes. Conservar contratos y evidencia; diferir trabajo no indispensable sin declararlo cerrado. Si un contrato aprobado impide una ruta funcional segura, presentar una única decisión agrupada con alternativas, no nuevas rondas de microaprobaciones.
