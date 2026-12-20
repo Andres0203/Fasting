@@ -110,4 +110,5 @@ export interface DraftSessionRepository<K extends DraftFormKey> {
   get(profileId: string, formKey: K): Promise<Draft | null>
   create(input: DraftInput<K>): Promise<Draft>
   update(expected: DraftRevision, input: DraftInput<K>): Promise<Draft>
+  discard(profileId: string, formKey: K, expected: DraftRevision): Promise<void>
 }
