@@ -61,6 +61,7 @@ export function checkStructure(db: IDBDatabase, stores: StoreDeclaration, transa
       }
     }
   }
+  return tx
 }
 
 // Apply additive changes only. Structure validation rejects removals and changed keys.
