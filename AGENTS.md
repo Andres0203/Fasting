@@ -20,3 +20,13 @@ Identificador y objetivo; documentos y decisiones aplicables; alcance y exclusio
 ## Medición
 
 Comparar consumo de cuota visible antes/después, solicitudes, tiempo, PR, retrabajo y hallazgos de auditoría por entrega comparable. No prometer porcentajes de ahorro sin medición. Ajustar tamaño según resultados, sin relajar criterios de aceptación.
+
+## Autonomía y continuidad (aprobada 2026-12-19)
+
+- A0: acciones rutinarias dentro del alcance aprobado (documentar, verificar, preparar tareas, pruebas): ejecutar sin nueva aprobación.
+- A1: decisiones técnicas reversibles de bajo riesgo: resolver, ejecutar e informar en el resumen.
+- A2: cambios funcionales o arquitectónicos significativos: agrupar las decisiones pendientes y solicitar una aprobación conjunta.
+- A3: cambios críticos, destructivos, de seguridad/privacidad, costos nuevos o fuera de alcance: aprobación explícita previa.
+- Una aprobación habilita las acciones derivadas dentro de su alcance: actualizar documentación, verificar cambios, preparar especificaciones y el siguiente prompt, sin pedir confirmaciones intermedias. Continuar hasta entregar un resultado verificable o encontrar un bloqueo real. No limitarse a anunciar el siguiente paso cuando sea ejecutable con las herramientas disponibles.
+- No interpretar autonomía como permiso para fusionar PR, desplegar, usar datos reales, ampliar alcance o alterar contratos aprobados sin la autorización correspondiente. Respetar los controles de seguridad y confirmación de las herramientas.
+- Medir también intervenciones humanas por entrega; reducir aprobaciones redundantes sin reducir validaciones.
