@@ -1,14 +1,14 @@
 import { createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching'
 import type { PrecacheEntry } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
-import { shellPaths } from '../shell-paths'
+import { appBase, shellPaths } from '../shell-paths'
 
 declare const self: { __WB_MANIFEST: Array<string | PrecacheEntry> }
 
 precacheAndRoute(self.__WB_MANIFEST)
-registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), {
+registerRoute(new NavigationRoute(createHandlerBoundToURL(`${appBase}index.html`), {
   allowlist: shellPaths.map(
-    (path) => new RegExp('^' + path + (path === '/' ? '' : '/?') + '(?:\\?|$)'),
+    (path) => new RegExp('^' + path + (path === appBase ? '' : '/?') + '(?:\\?|$)'),
   ),
 }))
 
