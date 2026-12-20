@@ -20,3 +20,7 @@ Identificador y objetivo; documentos y decisiones aplicables; alcance y exclusio
 ## Medición
 
 Comparar consumo de cuota visible antes/después, solicitudes, tiempo, PR, retrabajo y hallazgos de auditoría por entrega comparable. No prometer porcentajes de ahorro sin medición. Ajustar tamaño según resultados, sin relajar criterios de aceptación.
+
+
+## Continuidad documental
+Seguir [HANDOFF.md](HANDOFF.md) al entrar y entregar; consultar [STATUS.md](STATUS.md) para el estado vigente y [DECISIONS.md](DECISIONS.md) para localizar contratos originales. Mantener estos documentos según su responsabilidad, sin duplicar normas ni ampliar autorizaciones.
