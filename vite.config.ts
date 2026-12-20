@@ -7,7 +7,10 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const workspace = fileURLToPath(new URL('.', import.meta.url))
 
+const base = process.env.RITMO_PAGES === '1' ? '/Fasting/' : '/'
+
 export default defineConfig({
+  base,
   root: resolve(workspace, 'apps/fasting'),
   server: { fs: { allow: [workspace] } },
   build: { outDir: resolve(workspace, 'dist'), emptyOutDir: true },
@@ -20,19 +23,19 @@ export default defineConfig({
       srcDir: 'src/pwa',
       filename: 'sw.ts',
       manifest: {
-        id: '/',
+        id: base,
         name: 'Ritmo',
         short_name: 'Ritmo',
         lang: 'es-CO',
         display: 'standalone',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         theme_color: '#F7F5EF',
         background_color: '#F7F5EF',
         icons: [
-          { src: '/icons/ritmo-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/icons/ritmo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/icons/ritmo-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/ritmo-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icons/ritmo-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icons/ritmo-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       injectManifest: {
