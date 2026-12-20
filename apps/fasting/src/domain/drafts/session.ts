@@ -97,6 +97,13 @@ export async function openDraftSession<K extends DraftFormKey>(
       }, draftDebounceMs)
     },
     flush,
+    async stopPending() {
+      stopTimer()
+      pending = null
+      // A write already admitted by the repository must finish before a discard CAS.
+      await active?.catch(() => {})
+      return persisted
+    },
     beforeNavigation: flush,
     bindBackgroundFlush(document: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>) {
       const onVisibility = () => {

@@ -191,3 +191,38 @@ html { scroll-padding-block-end: 8rem; }
     transition: none !important;
   }
 }
+
+.profile-field {
+  display: grid;
+  gap: .375rem;
+  font-weight: 500;
+}
+
+.profile-field input, .profile-field select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 1px solid var(--accent);
+  border-radius: .75rem;
+  background: var(--background);
+  color: var(--text-primary);
+  font-size: max(16px, 1rem);
+  font-weight: 400;
+}
+
+.profile-field select { appearance: auto; }
+
+.profile-options {
+  display: grid;
+  gap: .5rem;
+  min-inline-size: 0;
+}
+
+.profile-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+}

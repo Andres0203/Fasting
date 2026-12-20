@@ -23,7 +23,8 @@ for (const width of [320, 375, 390, 430]) {
       await link.click()
       await expect(nav.locator('a[aria-current="page"]')).toHaveText(name)
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-      await expect(page.getByText('Sección en preparación')).toBeVisible()
+      if (name === 'Perfil') await expect(page.getByRole('button', { name: 'Abrir perfil de ejemplo' })).toBeVisible()
+      else await expect(page.getByText('Sección en preparación')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
   })

@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type MouseEventHandler, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useState, type MouseEventHandler, type ReactNode } from 'react'
 import {
   EmptyState, FloatingNavigation, GlassCard, PrimaryButton, SecondaryButton, StatusIndicator,
 } from '../../../packages/shared-ui/components'
 import { destinations } from './routes'
-import { demoPath } from './shell-paths'
+import { demoPath, profilePaths, profileTitles, type ProfilePath } from './shell-paths'
+import type { AppearancePreference } from './data/schemas/preferences'
 import { useUpdate } from './pwa/useUpdate'
 import { UpdateNotice } from './pwa/UpdateNotice'
 import { usePendingChanges } from './changes/usePendingChanges'
@@ -17,6 +18,7 @@ const themes = [
 ] as const
 
 type Theme = (typeof themes)[number][0]
+const ProfileRoute = lazy(() => import('./profile/ProfileRoute'))
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -89,11 +91,19 @@ function Layout({ title, path, navigate, children }: {
 export function App() {
   const path = window.location.pathname.replace(/\/$/, '') || '/'
   const demo = path === demoPath
+  const profilePath = Object.hasOwn(profileTitles, path) ? path as ProfilePath : null
   const destination = destinations.find(({ href }) => href === path)
-  const title = demo ? 'Demostración de componentes' : destination?.label ?? 'Página no disponible'
+  const title = demo ? 'Demostración de componentes'
+    : profilePath ? profileTitles[profilePath] : destination?.label ?? 'Página no disponible'
   const [theme, setTheme] = useState<Theme>('auto')
   const [solid, setSolid] = useState(false)
   const [quiet, setQuiet] = useState(false)
+  const [profileChanges, setProfileChanges] = useState<PendingChanges | null>(null)
+  const applyAppearance = useCallback(({ theme, transparency, motion }: Pick<AppearancePreference, 'theme' | 'motion' | 'transparency'>) => {
+    setTheme(theme)
+    setSolid(transparency === 'reduced')
+    setQuiet(motion === 'reduced')
+  }, [])
   const editingDemo = demo && new URLSearchParams(window.location.search).get('edicion') === '1'
   const [fixture] = useState(() => ({ saved: 'Arena', draft: 'Arena' }))
   const [draft, setDraft] = useState(fixture.draft)
@@ -107,7 +117,7 @@ export function App() {
       setDraft(fixture.saved)
     },
   }), [fixture])
-  const guard = usePendingChanges(changes)
+  const guard = usePendingChanges(profileChanges ?? changes)
   const update = useUpdate()
 
   useEffect(() => {
@@ -135,7 +145,7 @@ export function App() {
       className="shell"
       data-solid={solid || undefined} data-quiet={quiet || undefined}
     >
-      <Layout title={title} path={path} navigate={guard.navigate}>
+      <Layout title={title} path={profilePath ? profilePaths.home : path} navigate={guard.navigate}>
         <UpdateNotice {...update} protect={guard.protect} />
         {editingDemo && (
           <GlassCard className="space-y-3" aria-label="Edición de prueba">
@@ -157,6 +167,10 @@ export function App() {
         )}
         {demo ? (
           <Demo theme={theme} onTheme={setTheme} solid={solid} onSolid={setSolid} quiet={quiet} onQuiet={setQuiet} />
+        ) : profilePath ? (
+          <Suspense fallback={<p role="status">Cargando perfil…</p>}>
+            <ProfileRoute path={profilePath} register={setProfileChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
+          </Suspense>
         ) : (
           <GlassCard className="space-y-3">
             <StatusIndicator state={destination ? 'pending' : 'unavailable'} />

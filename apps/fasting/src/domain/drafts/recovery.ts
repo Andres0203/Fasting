@@ -10,7 +10,7 @@ type Kitchen = Awaited<ReturnType<typeof openKitchen>>
 export interface DraftReaders {
   core: Pick<Core, 'preferences'>
   health: Pick<Health, 'profiles' | 'goals' | 'measurements' | 'fastingPreferences' | 'healthProfiles'>
-  kitchen: Pick<Kitchen, 'dietaryPreferences'>
+  kitchen?: Pick<Kitchen, 'dietaryPreferences'>
 }
 
 async function storedRevision(read: () => Promise<{ revision: number; profileId?: string }>, profileId: string) {
@@ -32,10 +32,12 @@ export async function checkDraftBase(draft: Draft | DraftInput, { core, health, 
     fasting: health.fastingPreferences.get,
     health: health.healthProfiles.get,
     routine: core.preferences.get,
-    dietary: kitchen.dietaryPreferences.get,
+    dietary: kitchen?.dietaryPreferences.get,
   }
   for (const { kind, id, revision } of baseReferences(draft)) {
-    if (await storedRevision(() => readers[kind](id), draft.profileId) !== revision) {
+    const read = readers[kind]
+    if (!read) throw new DomainError('STORAGE_UNAVAILABLE')
+    if (await storedRevision(() => read(id), draft.profileId) !== revision) {
       throw new DomainError('CONFLICT')
     }
   }
