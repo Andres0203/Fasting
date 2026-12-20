@@ -14,7 +14,7 @@ type Navigation = {
   navigate: MouseEventHandler<HTMLAnchorElement>
 }
 function Back({ navigate }: Pick<Navigation, 'navigate'>) {
-  return <a className="button button-secondary" href="/perfil" onClick={navigate}>Volver a Perfil</a>
+  return <a className="button button-secondary" href={profilePaths.home} onClick={navigate}>Volver a Perfil</a>
 }
 
 function ProfileHome({ profile, navigate }: { profile: Profile; navigate: Navigation['navigate'] }) {
