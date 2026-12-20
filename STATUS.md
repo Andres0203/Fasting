@@ -23,3 +23,25 @@ D01–D638 aprobadas: [índice](DECISIONS.md). GO condicionado para 4D-B exclusi
 [Revisión PR #14](https://github.com/Andres0203/Fasting/pull/14#pullrequestreview-6427212237) y [contrato 4D](docs/data/1.4B.4D-contract.md): compuertas en todos los escritores conflictivos y exclusión de otra operación activa incluso pending; identidad y precondiciones dentro de cada transacción local; progreso por comprobantes y bloqueo de lecturas parciales; preservar evidencia ante abortos y pérdida de renovación sin recuperación automática. F07/F09 onboarding y pertenencia interbase; F08 revocación; F10/F15 integración de autoridad; F13/F14 reconciliación y clasificación de lecturas; F11 atomicidad local y F12 evidencia distinta de autoridad. Consultar registro original para límites. Aperturas arbitrarias sin versión, particiones y suspensión siguen siendo riesgos. No prometer atomicidad interbase.
 
 Actualizar tras cada integración relevante, distinguiendo evidencia reportada de verificación independiente. No ampliar autorizaciones mediante este archivo.
+
+
+## Prioridad vigente — reorientación funcional (2026-12-19)
+
+Perfil ADF Standard personal; aplicar AGENTS. La tabla anterior conserva el estado histórico y las dependencias de la ruta experimental, no impone continuar automáticamente 4D-B–4F/4E antes de entregar valor funcional.
+
+Primera entrega: Perfil y configuración local de extremo a extremo, con datos sintéticos, diseño aprobado, persistencia y borradores existentes. Antes de modificar código, comprobar main y contratos aplicables; identificar qué operaciones requieren coordinación multidominio y qué flujos pueden funcionar de manera aislada sin violar contratos. No activar versiones experimentales ni eludir compuertas, consentimientos o invariantes. Si el onboarding completo depende de coordinación no disponible, limitar la primera entrega a flujos seguros de perfil/configuración o presentar una única decisión agrupada sobre el bloqueo y la alternativa mínima. No declarar onboarding completo si no lo está.
+
+Orden funcional orientativo (ajustable por dependencias reales):
+1. Perfil/configuración y validación PWA física temprana.
+2. Temporizador e historial de ayuno.
+3. Hidratación.
+4. Peso, medidas y progreso.
+5. Comidas y estimaciones nutricionales.
+6. Hambre, ansiedad y digestión.
+7. Planificador y compras.
+8. Inventario y recetas.
+9. IA de comidas y menús.
+10. Sincronización, respaldo e integraciones externas.
+11. Estabilización integral.
+
+Cada entrega incluye las pruebas y protecciones necesarias; respaldo/restauración, privacidad y validación física se adelantan cuando sean condición para datos reales. Las tareas 4D-B y posteriores quedan pendientes, diferidas salvo dependencia demostrada; no canceladas ni acreditadas. NO-GO productivo vigente hasta resolver los bloqueos aplicables y obtener autorización. No reabrir PR integrados ni cambiar contratos D01–D638 implícitamente.
