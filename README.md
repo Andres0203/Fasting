@@ -2,7 +2,7 @@
 
 **Documento maestro de continuidad — v1.2 · 2026-12-17**
 
-Estado: módulo 0 cerrado en planificación; Editorial Calm 2.0 aprobada como composición principal de Hoy y componentes revisados estáticamente; módulos 1.1–1.3 aprobados/cerrados en diseño; entrega 02.1 aprobada; base PWA 1.4A y correcciones 1.4A.1 aprobadas e integradas; 1.4B.1 aprobada; 1.4B.2 aprobada e integrada; D06–D17 aprobadas; 1.4B.3A preparada. Ritmo es el nombre de producto provisional; Fasting sigue siendo el nombre del repositorio. Los resultados de la base técnica y los comandos de desarrollo están en el registro de 1.4A. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals.
+Estado operativo vigente: [STATUS.md](STATUS.md). Ritmo es el nombre de producto provisional; Fasting es el repositorio. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals. Índice de decisiones: [DECISIONS.md](DECISIONS.md). Continuidad entre agentes: [HANDOFF.md](HANDOFF.md).
 
 ## Desarrollo de la base PWA
 
