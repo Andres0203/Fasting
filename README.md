@@ -364,3 +364,6 @@ Historial de decisiones: 2026-12-16 — alcance inicial, cámara para menús y c
 
 
 2026-12-19 — Metodología de implementación optimizada aprobada: [AGENTS.md](AGENTS.md) establece entregas funcionales agrupadas, autonomía controlada, pruebas obligatorias y auditorías proporcionales al riesgo. No modifica contratos, decisiones, secuencia de dependencias ni estado de entregas anteriores. Medir consumo y calidad antes de afirmar ahorro. Aplicar desde la siguiente entrega pendiente verificada en main.
+
+
+2026-12-19 — Reorientación aprobada: Ritmo es de uso personal, perfil ADF Standard, sin objetivos comerciales ni multiusuario anticipado. [AGENTS.md](AGENTS.md) define proporcionalidad, autonomía y cortes verticales; [STATUS.md](STATUS.md) es la referencia vigente para prioridades y estado, por encima de la secuencia histórica de tareas de este README. Primera entrega funcional: perfil/configuración local, con validación temprana en iPhone y datos sintéticos. Se conserva la infraestructura, contratos, diseño y restricciones de producción; se difiere infraestructura no indispensable sin declararla completada. No se autoriza despliegue ni datos reales por esta actualización.
