@@ -45,3 +45,9 @@ Orden funcional orientativo (ajustable por dependencias reales):
 11. Estabilización integral.
 
 Cada entrega incluye las pruebas y protecciones necesarias; respaldo/restauración, privacidad y validación física se adelantan cuando sean condición para datos reales. Las tareas 4D-B y posteriores quedan pendientes, diferidas salvo dependencia demostrada; no canceladas ni acreditadas. NO-GO productivo vigente hasta resolver los bloqueos aplicables y obtener autorización. No reabrir PR integrados ni cambiar contratos D01–D638 implícitamente.
+
+## Actualización — PR #16 integrado
+
+Referencia técnica: `9ad9311701be24555f1253fd7367797bcd343601`. Perfil/configuración local disponible exclusivamente como muestra ficticia en `/perfil`, bases `ritmo-preview-profile-health` y `ritmo-preview-profile-core`. Datos personales, ayuno, apariencia, métricas y borradores; descarte CAS conserva edición ante fallo. Revisión estática del SHA `4d074369580f8b2921bbac0406740cf64baab727`: GO sintético. Codex reportó 203/203 Vitest, 52/52 Chromium sin reintentos, 26/26 dirigidas, typecheck/build/diff check PASS; sin CI independiente. Alta definitiva y finalización de onboarding pendientes (D195/D196 y D485–540).
+
+Siguiente prioridad: validar físicamente el corte existente en iPhone con datos ficticios, antes de ampliar infraestructura. 4D-B sigue autorizado únicamente en sintético y diferido salvo dependencia funcional concreta; al retomarlo incluir `domain/profile/preview.ts` y el nuevo `session.discard()` en el inventario de escritores, preservar CAS de borradores y separación de ámbitos. No conectar la muestra a autoridad productiva. Después de la validación, avanzar temporizador/historial de ayuno si los contratos permiten un corte aislado; si no, resolver el bloqueo mínimo sin eludir coordinación. NO-GO productivo vigente.
