@@ -3,7 +3,7 @@ import {
   EmptyState, FloatingNavigation, GlassCard, PrimaryButton, SecondaryButton, StatusIndicator,
 } from '../../../packages/shared-ui/components'
 import { destinations } from './routes'
-import { demoPath, profilePaths, profileTitles, type ProfilePath } from './shell-paths'
+import { appBase, demoPath, profilePaths, profileTitles, type ProfilePath } from './shell-paths'
 import type { AppearancePreference } from './data/schemas/preferences'
 import { useUpdate } from './pwa/useUpdate'
 import { UpdateNotice } from './pwa/UpdateNotice'
@@ -89,7 +89,8 @@ function Layout({ title, path, navigate, children }: {
 }
 
 export function App() {
-  const path = window.location.pathname.replace(/\/$/, '') || '/'
+  const rawPath = window.location.pathname
+  const path = rawPath === appBase || rawPath === appBase.slice(0, -1) ? appBase : rawPath.replace(/\/$/, '') || '/'
   const demo = path === demoPath
   const profilePath = Object.hasOwn(profileTitles, path) ? path as ProfilePath : null
   const destination = destinations.find(({ href }) => href === path)

@@ -1,3 +1,4 @@
+import { profilePaths } from '../shell-paths'
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { PendingChanges } from '../changes/pending-changes'
@@ -103,7 +104,7 @@ function Editor<T, P>({
         <div className="flex flex-wrap gap-2">
           {!conflict && <PrimaryButton type="submit" loading={busy} disabled={!dirty}>Guardar</PrimaryButton>}
           {conflict && <SecondaryButton disabled={busy} onClick={() => void finish('discard').catch(() => {})}>Descartar borrador</SecondaryButton>}
-          <a href="/perfil" onClick={navigate} className="button button-secondary">{dirty ? 'Cancelar' : 'Volver a Perfil'}</a>
+          <a href={profilePaths.home} onClick={navigate} className="button button-secondary">{dirty ? 'Cancelar' : 'Volver a Perfil'}</a>
         </div>
       </form>
     </GlassCard>

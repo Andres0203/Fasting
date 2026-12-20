@@ -74,7 +74,7 @@ export function observeServiceWorker(
       if (registration) {
         await registration.update()
       } else {
-        const result = await container.register('/sw.js', { updateViaCache: 'none' })
+        const result = await container.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' })
         if (disposed || attempt !== operation) return
         registration = result
         registration.addEventListener('updatefound', refresh)
