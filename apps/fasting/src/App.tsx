@@ -3,7 +3,7 @@ import {
   EmptyState, FloatingNavigation, GlassCard, PrimaryButton, SecondaryButton, StatusIndicator,
 } from '../../../packages/shared-ui/components'
 import { destinations } from './routes'
-import { appBase, demoPath, profilePaths, profileTitles, type ProfilePath } from './shell-paths'
+import { appBase, demoPath, profilePaths, profileTitles, shellDestinations, type ProfilePath } from './shell-paths'
 import type { AppearancePreference } from './data/schemas/preferences'
 import { useUpdate } from './pwa/useUpdate'
 import { UpdateNotice } from './pwa/UpdateNotice'
@@ -19,6 +19,7 @@ const themes = [
 
 type Theme = (typeof themes)[number][0]
 const ProfileRoute = lazy(() => import('./profile/ProfileRoute'))
+const TodayRoute = lazy(() => import('./today/TodayRoute'))
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -99,7 +100,7 @@ export function App() {
   const [theme, setTheme] = useState<Theme>('auto')
   const [solid, setSolid] = useState(false)
   const [quiet, setQuiet] = useState(false)
-  const [profileChanges, setProfileChanges] = useState<PendingChanges | null>(null)
+  const [routeChanges, setRouteChanges] = useState<PendingChanges | null>(null)
   const applyAppearance = useCallback(({ theme, transparency, motion }: Pick<AppearancePreference, 'theme' | 'motion' | 'transparency'>) => {
     setTheme(theme)
     setSolid(transparency === 'reduced')
@@ -118,7 +119,7 @@ export function App() {
       setDraft(fixture.saved)
     },
   }), [fixture])
-  const guard = usePendingChanges(profileChanges ?? changes)
+  const guard = usePendingChanges(routeChanges ?? changes)
   const update = useUpdate()
 
   useEffect(() => {
@@ -170,7 +171,11 @@ export function App() {
           <Demo theme={theme} onTheme={setTheme} solid={solid} onSolid={setSolid} quiet={quiet} onQuiet={setQuiet} />
         ) : profilePath ? (
           <Suspense fallback={<p role="status">Cargando perfil…</p>}>
-            <ProfileRoute path={profilePath} register={setProfileChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
+            <ProfileRoute path={profilePath} register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
+          </Suspense>
+        ) : path === shellDestinations[0] ? (
+          <Suspense fallback={<p role="status">Cargando Hoy…</p>}>
+            <TodayRoute register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
           </Suspense>
         ) : (
           <GlassCard className="space-y-3">

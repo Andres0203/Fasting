@@ -1,5 +1,9 @@
 import { type FastingPreference } from '../../data/schemas/fasting'
 
+/** Durations allowed by the profile contract: 10 h to 16 h in 30 minute steps. */
+export const durations = Array.from({ length: 13 }, (_, index) => 600 + 30 * index)
+export const durationLabel = (minutes: number) => `${Math.floor(minutes / 60)} h${minutes % 60 ? ' 30 min' : ''}`
+
 function asTime(minutes: number): string {
   const hour = String(Math.floor(minutes / 60)).padStart(2, '0')
   return `${hour}:${String(minutes % 60).padStart(2, '0')}`

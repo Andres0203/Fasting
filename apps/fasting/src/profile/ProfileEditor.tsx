@@ -6,7 +6,7 @@ import { DomainError } from '../data/errors/domain-error'
 import { fastingPreferenceSchema } from '../data/schemas/fasting'
 import { profileSchema } from '../data/schemas/health'
 import { validate } from '../data/schemas/primitives'
-import { describeFastingWindow } from '../domain/fasting/window'
+import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { civilDateInTimezone } from '../domain/profile/civil-age'
 import { defaultFasting, type PreviewEditor } from '../domain/profile/preview'
 
@@ -169,8 +169,6 @@ export function PersonalEditor({ model, ...navigation }: EditorNavigation & { mo
 }
 
 const modes = ['disabled', 'flexible', 'habitual'] as const
-const durations = Array.from({ length: 13 }, (_, index) => 600 + 30 * index)
-const durationLabel = (minutes: number) => `${Math.floor(minutes / 60)} h${minutes % 60 ? ' 30 min' : ''}`
 
 export function FastingEditor({ model, ...navigation }: EditorNavigation & { model: PreviewEditor<'fasting_preferences'> }) {
   const source = { ...defaultFasting, ...model.fasting, ...model.recovered }

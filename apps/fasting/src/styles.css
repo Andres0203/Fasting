@@ -226,3 +226,31 @@ html { scroll-padding-block-end: 8rem; }
   text-decoration: underline;
   text-underline-offset: .18em;
 }
+
+.fast-ring {
+  display: grid;
+  place-items: center;
+  width: min(100%, 16rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.fast-ring > * { grid-area: 1 / 1; }
+.fast-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.fast-ring circle { fill: none; stroke: var(--ambient-mineral); stroke-width: 5; }
+.fast-ring circle + circle { stroke: var(--text-primary); }
+
+/* Viewport-capped so eight digits stay inside the ring with enlarged text. */
+.fast-clock {
+  font-size: min(2.75rem, 12.5vw);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.fast-facts, .fast-history { display: grid; gap: .5rem; }
+.fast-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.fast-facts dd { font-variant-numeric: tabular-nums; font-weight: 500; }
+.fast-history li + li { border-top: 1px solid var(--glass-edge); padding-top: .5rem; }
