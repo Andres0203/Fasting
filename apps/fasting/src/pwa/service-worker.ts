@@ -44,7 +44,8 @@ export function observeServiceWorker(
       }
     }
     if (replaced) report('ready')
-    else if (registration?.waiting?.state === 'installed') report('waiting')
+    // A first install passes through waiting too; it is an update only if a version is already active.
+    else if (registration?.active && registration.waiting?.state === 'installed') report('waiting')
     else if (status === 'waiting') report('idle')
   }
 

@@ -12,7 +12,7 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await expect(page.getByRole('button', { name: 'Iniciar ayuno' })).toBeDisabled()
   await page.getByRole('combobox', { name: 'Duración orientativa' }).selectOption('840')
   await page.getByRole('button', { name: 'Iniciar ayuno' }).click()
-  await expect(page.getByRole('heading', { name: 'Ayuno en curso' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
   await page.evaluate(async () => { await navigator.serviceWorker.ready })
   await page.reload()
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
@@ -47,7 +47,37 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await expect(history).toContainText('Orientativo: 14 h')
   await returned.reload()
   await expect(history.getByRole('listitem')).toHaveCount(1)
+
+  // An unsaved edit of a record survives closing the app, still offline.
+  await history.getByRole('button', { name: /^Editar ayuno/ }).click()
+  await returned.getByLabel('Inicio del ayuno').fill('2030-01-10T17:00')
+  await expect(returned.getByText('Borrador guardado en este dispositivo.', { exact: false })).toBeVisible()
+  await returned.reload()
+  await expect(returned.getByLabel('Inicio del ayuno')).toHaveValue('2030-01-10T17:00')
+  await returned.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(history).toContainText('6 h 00 min')
+
+  await history.getByRole('button', { name: /^Borrar ayuno/ }).click()
+  await returned.getByRole('dialog', { name: '¿Borrar este registro?' }).getByRole('button', { name: 'Sí, borrar' }).click()
+  await expect(returned.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()
   expect(external).toEqual([])
+})
+
+test('deshace una finalización y cierra con otra hora un ayuno olvidado', async ({ page, context }) => {
+  await context.clock.install({ time: start })
+  await page.goto('/')
+  await page.getByRole('combobox', { name: 'Duración orientativa' }).selectOption('840')
+  await page.getByRole('button', { name: 'Iniciar ayuno' }).click()
+  await page.getByRole('button', { name: 'Finalizar ayuno' }).click()
+  await page.getByRole('button', { name: 'Deshacer finalización' }).click()
+  await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
+  await expect(page.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()
+
+  await context.clock.setSystemTime(new Date(start.getTime() + 30 * 3_600_000))
+  await page.getByRole('button', { name: 'Finalizar con otra hora' }).click()
+  await page.getByLabel('Final del ayuno').fill('2030-01-11T10:00')
+  await page.getByRole('button', { name: 'Finalizar a esa hora' }).click()
+  await expect(page.getByRole('list', { name: 'Historial de ayunos' })).toContainText('13 h')
 })
 
 test('reutiliza el perfil, permite cancelar y respeta el ayuno desactivado', async ({ page }) => {
@@ -69,7 +99,7 @@ test('reutiliza el perfil, permite cancelar y respeta el ayuno desactivado', asy
   await page.getByRole('button', { name: 'Cancelar ayuno' }).click()
   const dialog = page.getByRole('dialog', { name: '¿Cancelar este ayuno?' })
   await dialog.getByRole('button', { name: 'Seguir con el ayuno' }).click()
-  await expect(page.getByRole('heading', { name: 'Ayuno en curso' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Cancelar ayuno' }).click()
   await dialog.getByRole('button', { name: 'Sí, cancelar ayuno' }).click()
   await expect(page.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()

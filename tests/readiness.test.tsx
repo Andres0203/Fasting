@@ -16,6 +16,7 @@ function fixture() {
   const registration = Object.assign(new EventTarget(), {
     installing: null as FakeWorker | null,
     waiting: null as FakeWorker | null,
+    active: new FakeWorker() as FakeWorker | null,
     update: vi.fn(async () => {}),
   })
   const container = Object.assign(new EventTarget(), {
@@ -49,6 +50,21 @@ describe('ciclo del service worker', () => {
     container.dispatchEvent(new Event('controllerchange'))
     registration.dispatchEvent(new Event('updatefound'))
     expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('no anuncia como actualización la espera de la primera instalación', async () => {
+    const { registration, publish, watch } = fixture()
+    registration.active = null
+    const monitor = watch()
+    await Promise.resolve()
+    const worker = new FakeWorker()
+    registration.installing = worker
+    registration.dispatchEvent(new Event('updatefound'))
+    registration.installing = null
+    registration.waiting = worker
+    worker.move('installed')
+    expect(publish).not.toHaveBeenCalledWith('waiting')
+    monitor.dispose()
   })
 
   it('detecta worker redundante y se recupera al reintentar', async () => {

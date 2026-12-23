@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type MouseEventHandler } from 'react'
 import { EmptyState, GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { PendingChanges } from '../changes/pending-changes'
 import { DomainError } from '../data/errors/domain-error'
-import type { FastSession } from '../data/schemas/fast-session'
+import type { FastDraft, FastSession } from '../data/schemas/fast-session'
 import type { FastingPreference } from '../data/schemas/fasting'
 import type { AppearancePreference } from '../data/schemas/preferences'
 import { openFastingPreview, type FastingPreview, type FastingState } from '../domain/fasting/preview'
-import { clockLabel, fastingProgress, spanLabel, startProblem, toLocalInput } from '../domain/fasting/timer'
+import { clockLabel, fastingProgress, fromLocalInput, spanLabel, timesProblem, toLocalInput } from '../domain/fasting/timer'
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
 import { profilePaths } from '../shell-paths'
@@ -16,7 +16,7 @@ type Props = {
   navigate: MouseEventHandler<HTMLAnchorElement>
   applyAppearance: (value: Pick<AppearancePreference, 'theme' | 'motion' | 'transparency'>) => void
 }
-type Write = (operation: (store: FastingPreview) => Promise<unknown>, done: string) => Promise<boolean>
+type Write = (operation: (store: FastingPreview) => Promise<unknown>, done: string, finished?: string) => Promise<boolean>
 
 const dateTime = new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const formatInstant = (value: string | Date) => dateTime.format(new Date(value))
@@ -24,7 +24,7 @@ const formatInstant = (value: string | Date) => dateTime.format(new Date(value))
 function message(error: unknown) {
   if (error instanceof DomainError) {
     if (error.code === 'CONFLICT') return 'El ayuno cambió en otra pestaña. Revisa los datos actualizados.'
-    if (error.code === 'VALIDATION_ERROR') return 'No se guardó. Revisa la hora de inicio y el reloj del dispositivo.'
+    if (error.code === 'VALIDATION_ERROR') return 'No se guardó. Revisa las horas del ayuno y el reloj del dispositivo.'
     if (error.code === 'QUOTA_EXCEEDED') return 'El dispositivo no tiene espacio para guardar los cambios.'
   }
   return 'El almacenamiento local no está disponible. Vuelve a intentarlo.'
@@ -53,7 +53,9 @@ function DurationSelect({ value, onChange }: { value: number | null; onChange: (
   )
 }
 
-function CancelDialog({ keep, cancel }: { keep: () => void; cancel: () => void }) {
+function ConfirmDialog({ title, detail, keepLabel, confirmLabel, keep, confirm }: {
+  title: string; detail: string; keepLabel: string; confirmLabel: string; keep: () => void; confirm: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const element = dialog.current!
@@ -61,50 +63,99 @@ function CancelDialog({ keep, cancel }: { keep: () => void; cancel: () => void }
     return () => element.close()
   }, [])
   return (
-    <dialog ref={dialog} className="change-dialog space-y-4" aria-labelledby="cancel-title"
+    <dialog ref={dialog} className="change-dialog space-y-4" aria-labelledby="confirm-title"
       onCancel={event => { event.preventDefault(); keep() }}>
-      <h2 id="cancel-title">¿Cancelar este ayuno?</h2>
-      <p>Se descartará y no aparecerá en el historial.</p>
+      <h2 id="confirm-title">{title}</h2>
+      <p>{detail}</p>
       <div className="flex flex-wrap gap-2">
-        <SecondaryButton autoFocus onClick={keep}>Seguir con el ayuno</SecondaryButton>
-        <PrimaryButton onClick={cancel}>Sí, cancelar ayuno</PrimaryButton>
+        <SecondaryButton autoFocus onClick={keep}>{keepLabel}</SecondaryButton>
+        <PrimaryButton onClick={confirm}>{confirmLabel}</PrimaryButton>
       </div>
     </dialog>
   )
 }
 
-function ActiveFast({ session, previousEnd, busy, write, register }: {
-  session: FastSession; previousEnd: string | null; busy: boolean; write: Write; register: Props['register']
+const editorText = {
+  start: { save: 'Guardar inicio', done: 'Hora de inicio corregida.' },
+  finish: { save: 'Finalizar a esa hora', done: 'Ayuno guardado en el historial.' },
+  record: { save: 'Guardar cambios', done: 'Registro actualizado.' },
+}
+
+type Editing = {
+  draft: FastDraft | null
+  stored: boolean
+  open: (kind: FastDraft['kind'], session: FastSession) => void
+  change: (draft: FastDraft) => void
+  close: () => Promise<boolean>
+}
+
+/** The single time correction form. Every change is kept as a local draft until saved or discarded. */
+function TimesEditor({ draft, session, others, busy, write, register, editing }: {
+  draft: FastDraft; session: FastSession; others: FastSession[]
+  busy: boolean; write: Write; register: Props['register']; editing: Editing
+}) {
+  const [problem, setProblem] = useState('')
+  const { kind } = draft
+  const original = { start: toLocalInput(session.startedAt), end: session.endedAt ? toLocalInput(session.endedAt) : '' }
+  const dirty = kind === 'finish' ? draft.end !== '' : draft.start !== original.start || draft.end !== original.end
+  const max = toLocalInput(new Date().toISOString())
+
+  async function save() {
+    const start = fromLocalInput(draft.start, session.startedAt)
+    const end = kind === 'start' ? null : fromLocalInput(draft.end, session.endedAt)
+    const found = timesProblem(start, end, Date.now(), others)
+    setProblem(found ?? '')
+    if (found) return false
+    const { id, revision } = session
+    return write(store => kind === 'start' ? store.correctStart(id, revision, start)
+      : kind === 'finish' ? store.finish(id, revision, end!)
+        : store.correct(id, revision, start, end!), editorText[kind].done)
+  }
+
+  const actions = useRef({ save, discard: editing.close })
+  useEffect(() => { actions.current = { save, discard: editing.close } })
+  useEffect(() => {
+    register(dirty ? {
+      hasChanges: () => true,
+      async save() { if (!await actions.current.save()) throw new DomainError('VALIDATION_ERROR') },
+      async discard() { if (!await actions.current.discard()) throw new DomainError('TRANSACTION_FAILED') },
+    } : null)
+    return () => register(null)
+  }, [dirty, register])
+
+  const field = (name: 'start' | 'end', label: string) => (
+    <label className="profile-field">{label}
+      <input type="datetime-local" value={draft[name]} max={max}
+        onChange={event => { setProblem(''); editing.change({ ...draft, [name]: event.target.value }) }} />
+    </label>
+  )
+
+  return (
+    <form className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+      <fieldset className="space-y-3" disabled={busy}>
+        {kind !== 'finish' && field('start', 'Inicio del ayuno')}
+        {kind !== 'start' && field('end', 'Final del ayuno')}
+        {problem && <p role="alert">{problem}</p>}
+        {dirty && <p className="text-muted" role="status">
+          {editing.stored ? 'Borrador guardado en este dispositivo. Falta aplicar el cambio.' : 'Guardando borrador…'}
+        </p>}
+        <div className="flex flex-wrap gap-2">
+          <PrimaryButton type="submit" disabled={!dirty}>{editorText[kind].save}</PrimaryButton>
+          <SecondaryButton onClick={() => void editing.close()}>Descartar corrección</SecondaryButton>
+        </div>
+      </fieldset>
+    </form>
+  )
+}
+
+function ActiveFast({ session, others, busy, write, register, editing }: {
+  session: FastSession; others: FastSession[]; busy: boolean; write: Write; register: Props['register']; editing: Editing
 }) {
   const now = useNow()
   const { elapsed, remaining, ratio, plannedEnd } = fastingProgress(session, now)
   const percent = Math.floor(ratio * 100)
-  const saved = toLocalInput(session.startedAt)
-  const [start, setStart] = useState<string | null>(null)
-  const [problem, setProblem] = useState('')
   const [confirming, setConfirming] = useState(false)
-  const dirty = start !== null && start !== saved
-
-  async function saveStart() {
-    const value = new Date(start ?? '').getTime()
-    const found = startProblem(value, Date.now(), previousEnd)
-    setProblem(found ?? '')
-    if (found) return false
-    const done = await write(store => store.correctStart(session.id, session.revision, value), 'Hora de inicio corregida.')
-    if (done) setStart(null)
-    return done
-  }
-
-  const saveRef = useRef(saveStart)
-  useEffect(() => { saveRef.current = saveStart })
-  useEffect(() => {
-    register(dirty ? {
-      hasChanges: () => true,
-      async save() { if (!await saveRef.current()) throw new DomainError('VALIDATION_ERROR') },
-      discard() { setStart(null); setProblem('') },
-    } : null)
-    return () => register(null)
-  }, [dirty, register])
+  const draft = editing.draft?.sessionId === session.id ? editing.draft : null
 
   return (
     <GlassCard className="space-y-4" aria-labelledby="fast-heading">
@@ -126,36 +177,29 @@ function ActiveFast({ session, previousEnd, busy, write, register }: {
         <div><dt>Fin previsto</dt><dd>{formatInstant(plannedEnd)}</dd></div>
       </dl>
       {remaining === 0 && <p>Alcanzaste la duración orientativa. Puedes finalizar cuando quieras.</p>}
-      {elapsed >= 86_400_000 && <p>Ha pasado más de un día desde el inicio. Si olvidaste finalizarlo, puedes cancelarlo.</p>}
+      {elapsed >= 86_400_000 && <p>Ha pasado más de un día desde el inicio. Si olvidaste finalizarlo, usa «Finalizar con otra hora».</p>}
       <fieldset className="space-y-4" disabled={busy}>
         <div className="flex flex-wrap gap-2">
-          <PrimaryButton disabled={dirty}
-            onClick={() => void write(store => store.finish(session.id, session.revision), 'Ayuno guardado en el historial.')}>
+          <PrimaryButton disabled={draft !== null}
+            onClick={() => void write(store => store.finish(session.id, session.revision), 'Ayuno guardado en el historial.', session.id)}>
             Finalizar ayuno
           </PrimaryButton>
-          {start === null && <SecondaryButton onClick={() => setStart(saved)}>Corregir inicio</SecondaryButton>}
+          <SecondaryButton disabled={editing.draft !== null} onClick={() => editing.open('finish', session)}>Finalizar con otra hora</SecondaryButton>
+          <SecondaryButton disabled={editing.draft !== null} onClick={() => editing.open('start', session)}>Corregir inicio</SecondaryButton>
           <SecondaryButton onClick={() => setConfirming(true)}>Cancelar ayuno</SecondaryButton>
         </div>
-        {start !== null && (
-          <form className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void saveStart() }}>
-            <label className="profile-field">Inicio del ayuno
-              <input type="datetime-local" value={start} max={toLocalInput(new Date(now).toISOString())}
-                onChange={event => { setStart(event.target.value); setProblem('') }} />
-            </label>
-            {problem && <p role="alert">{problem}</p>}
-            <div className="flex flex-wrap gap-2">
-              <PrimaryButton type="submit" disabled={!dirty}>Guardar inicio</PrimaryButton>
-              <SecondaryButton onClick={() => { setStart(null); setProblem('') }}>Descartar corrección</SecondaryButton>
-            </div>
-          </form>
-        )}
+      </fieldset>
+      {draft && <TimesEditor draft={draft} session={session} others={others} busy={busy}
+        write={write} register={register} editing={editing} />}
+      <fieldset disabled={busy}>
         <DurationSelect value={session.targetMinutes}
           onChange={minutes => void write(store => store.setTarget(session.id, session.revision, minutes), 'Duración actualizada.')} />
       </fieldset>
-      {confirming && <CancelDialog keep={() => setConfirming(false)} cancel={() => {
-        setConfirming(false)
-        void write(store => store.cancel(session.id, session.revision), 'Ayuno cancelado.')
-      }} />}
+      {confirming && <ConfirmDialog title="¿Cancelar este ayuno?" detail="Se descartará y no aparecerá en el historial."
+        keepLabel="Seguir con el ayuno" confirmLabel="Sí, cancelar ayuno" keep={() => setConfirming(false)} confirm={() => {
+          setConfirming(false)
+          void write(store => store.remove(session.id, session.revision), 'Ayuno cancelado.')
+        }} />}
     </GlassCard>
   )
 }
@@ -193,23 +237,48 @@ function IdleFast({ preference, busy, write, navigate }: {
   )
 }
 
-function History({ rows }: { rows: FastSession[] }) {
+function History({ rows, active, busy, write, register, editing }: {
+  rows: FastSession[]; active: FastSession | null; busy: boolean; write: Write; register: Props['register']; editing: Editing
+}) {
   const [count, setCount] = useState(10)
+  const [deleting, setDeleting] = useState<FastSession | null>(null)
+  // A recovered correction must be visible even if its record is further down.
+  const shown = Math.max(count, rows.findIndex(row => row.id === editing.draft?.sessionId) + 1)
   return (
     <GlassCard className="space-y-3" aria-labelledby="history-heading">
       <h2 id="history-heading">Historial de ayunos</h2>
       {rows.length === 0 ? <p>Aquí aparecerán los ayunos que finalices.</p> : (
         <ol className="fast-history" aria-labelledby="history-heading">
-          {rows.slice(0, count).map(row => (
-            <li key={row.id}>
-              <p className="font-medium">{spanLabel(row.startedAt, row.endedAt!)}</p>
-              <p>{formatInstant(row.startedAt)} → {formatInstant(row.endedAt!)}</p>
-              <p className="text-muted">Orientativo: {durationLabel(row.targetMinutes)}</p>
+          {rows.slice(0, shown).map(row => (
+            <li key={row.id} className="space-y-2">
+              <div>
+                <p className="font-medium">{spanLabel(row.startedAt, row.endedAt!)}</p>
+                <p>{formatInstant(row.startedAt)} → {formatInstant(row.endedAt!)}</p>
+                <p className="text-muted">Orientativo: {durationLabel(row.targetMinutes)}</p>
+              </div>
+              {editing.draft?.sessionId === row.id ? (
+                <TimesEditor draft={editing.draft} session={row} busy={busy} write={write} register={register} editing={editing}
+                  others={[...rows.filter(other => other.id !== row.id), ...(active ? [active] : [])]} />
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <SecondaryButton disabled={busy || editing.draft !== null} aria-label={`Editar ayuno del ${formatInstant(row.startedAt)}`}
+                    onClick={() => editing.open('record', row)}>Editar</SecondaryButton>
+                  <SecondaryButton disabled={busy} aria-label={`Borrar ayuno del ${formatInstant(row.startedAt)}`}
+                    onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
+                </div>
+              )}
             </li>
           ))}
         </ol>
       )}
-      {rows.length > count && <SecondaryButton onClick={() => setCount(count + 10)}>Ver más</SecondaryButton>}
+      {rows.length > shown && <SecondaryButton onClick={() => setCount(shown + 10)}>Ver más</SecondaryButton>}
+      {deleting && <ConfirmDialog title="¿Borrar este registro?"
+        detail={`Se eliminará el ayuno del ${formatInstant(deleting.startedAt)}. No se puede recuperar.`}
+        keepLabel="Conservar" confirmLabel="Sí, borrar" keep={() => setDeleting(null)} confirm={() => {
+          const row = deleting
+          setDeleting(null)
+          void write(store => store.remove(row.id, row.revision), 'Registro borrado.')
+        }} />}
     </GlassCard>
   )
 }
@@ -225,6 +294,8 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const busyRef = useRef(false)
+  // The fast just finished in this visit, which can still be resumed.
+  const [finished, setFinished] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -268,7 +339,7 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
     }
   }, [applyAppearance, attempt])
 
-  const write: Write = async (operation, done) => {
+  const write: Write = async (operation, done, justFinished) => {
     if (!store || busyRef.current) return false
     busyRef.current = true
     setBusy(true)
@@ -286,11 +357,52 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
       failure ||= message(error)
     }
     setError(failure)
-    if (!failure) setNotice(done)
+    if (!failure) {
+      setNotice(done)
+      setFinished(justFinished ?? null)
+    }
     setBusy(false)
     busyRef.current = false
     return !failure
   }
+
+  // Drafts update the screen at once; the store keeps the writes in order.
+  // Only the latest write may report the draft as stored.
+  const [storing, setStoring] = useState(false)
+  const latestWrite = useRef(0)
+  function persist(draft: FastDraft) {
+    setState(state => state && { ...state, draft })
+    setStoring(true)
+    const sequence = ++latestWrite.current
+    const { id: _id, ...fields } = draft
+    void store!.saveDraft(fields).then(
+      () => { if (sequence === latestWrite.current) setStoring(false) },
+      error => setError(message(error)),
+    )
+  }
+  const editing: Editing = {
+    draft: state?.draft ?? null,
+    stored: !storing,
+    change: persist,
+    open(kind, session) {
+      setNotice('')
+      persist({
+        id: 'editor', kind, sessionId: session.id, revision: session.revision,
+        start: toLocalInput(session.startedAt), end: session.endedAt ? toLocalInput(session.endedAt) : '',
+      })
+    },
+    async close() {
+      setState(state => state && { ...state, draft: null })
+      try {
+        await store!.discardDraft()
+        return true
+      } catch (error) {
+        setError(message(error))
+        return false
+      }
+    },
+  }
+  const resumable = state && !state.active && state.history[0]?.id === finished ? state.history[0] : null
 
   const ready = state !== null && preference !== undefined
   return (
@@ -299,6 +411,10 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
       {error && <p role="alert">{error}</p>}
       {profileError && <p role="alert">No se pudo leer la configuración del perfil.</p>}
       <p role="status">{notice}</p>
+      {resumable && <SecondaryButton disabled={busy}
+        onClick={() => void write(store => store.resume(resumable.id, resumable.revision), 'El ayuno sigue en curso.')}>
+        Deshacer finalización
+      </SecondaryButton>}
       {!ready && <GlassCard>
         {error ? <SecondaryButton onClick={() => { setError(''); setAttempt(attempt + 1) }}>Volver a intentar</SecondaryButton>
           : <p>Abriendo el ayuno…</p>}
@@ -306,10 +422,10 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
       {ready && (
         <>
           {state.active
-            ? <ActiveFast key={state.active.id} session={state.active} previousEnd={state.history[0]?.endedAt ?? null}
-                busy={busy} write={write} register={register} />
+            ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
+                busy={busy} write={write} register={register} editing={editing} />
             : <IdleFast preference={preference} busy={busy} write={write} navigate={navigate} />}
-          <History rows={state.history} />
+          <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing} />
         </>
       )}
     </>
