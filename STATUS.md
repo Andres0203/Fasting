@@ -69,3 +69,6 @@ Vaso que se derrama con 800 ml o más en 60 minutos; integración autorizada por
 
 ## Registro manual de comidas — integrado (PR #22)
 Primer corte autorizado por el propietario: [registro](docs/tasks/2.3-comidas.md). Sintético; NO-GO productivo vigente.
+
+## Cámara e IA para comidas — integrado (PR #25), sin desplegar el servidor
+Servidor y pantalla listos; falta que el propietario cargue credenciales y lo despliegue: [registro](docs/tasks/2.4-camara.md). No probado contra OpenAI real.

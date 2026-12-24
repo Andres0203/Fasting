@@ -11,16 +11,19 @@ export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'cof
 export const symptomTypes = ['none', 'bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
 
 const shortText = z.string().max(120).nullable()
+const energy = z.int().min(0).max(20000).nullable().default(null)
 const level = z.int().min(1).max(5).nullable()
 const common = { id: uuidSchema, at: utcInstantSchema, notes: z.string().max(4000).nullable(), ...editableMetadata }
 
 export const journalEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...common, kind: z.literal('beverage'), type: z.enum(beverageTypes), volumeMl: z.int().min(1).max(5000) }),
-  // What was actually eaten. Planned meals and nutritional estimates are not part of this record.
+  // What was actually eaten; planned meals are not part of this record. The energy range is an
+  // estimate the person confirmed. Defaults read the meals saved before it existed.
   z.strictObject({
     ...common, kind: z.literal('meal'), type: z.enum(mealTypes).nullable(),
     description: z.string().min(1).max(4000), portion: shortText,
-  }),
+    kcalMin: energy, kcalMax: energy,
+  }).refine(row => row.kcalMin === null || row.kcalMax === null || row.kcalMin <= row.kcalMax, { path: ['kcalMax'] }),
   z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
   z.strictObject({ ...common, kind: z.literal('measure'), type: z.enum(measureTypes), value: positiveNumberSchema }),
   z.strictObject({

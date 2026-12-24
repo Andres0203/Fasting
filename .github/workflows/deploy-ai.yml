@@ -1,0 +1,38 @@
+# Manual only: publishes the meal photo server with the owner's Cloudflare and OpenAI credentials.
+name: Ritmo AI server (manual)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: ritmo-ai
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Check secrets
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RITMO_ACCESS_CODE: ${{ secrets.RITMO_ACCESS_CODE }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID OPENAI_API_KEY RITMO_ACCESS_CODE; do
+            [ -n "${!name}" ] || { echo "Falta el secreto $name"; exit 1; }
+          done
+          [ ${#RITMO_ACCESS_CODE} -ge 16 ] || { echo "RITMO_ACCESS_CODE necesita 16 caracteres o más"; exit 1; }
+      - run: npx --yes wrangler@4.177.0 deploy --config apps/ai-worker/wrangler.jsonc
+      - name: Store server secrets
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RITMO_ACCESS_CODE: ${{ secrets.RITMO_ACCESS_CODE }}
+        run: |
+          printf '%s' "$OPENAI_API_KEY" | npx --yes wrangler@4.177.0 secret put OPENAI_API_KEY --config apps/ai-worker/wrangler.jsonc
+          printf '%s' "$RITMO_ACCESS_CODE" | npx --yes wrangler@4.177.0 secret put ACCESS_CODE --config apps/ai-worker/wrangler.jsonc
