@@ -9,7 +9,7 @@ import { daySummary, minutesLabel, periodSummary } from '../domain/journal/summa
 import { nextMeal } from '../domain/kitchen/plan'
 import { useKitchen } from '../kitchen/useKitchen'
 import { Section } from '../journal/EntryList'
-import { patternDays } from '../domain/journal/patterns'
+import { patternsContext } from '../domain/ai/context'
 import { mealLabels, symptomLabels } from '../journal/forms'
 import { dayLabel, PeriodTabs } from '../journal/PeriodTabs'
 import { useDisplay, type ApplyAppearance } from '../journal/useDisplay'
@@ -149,7 +149,7 @@ export function DaySummary({ active, history, now, today, navigate, editFasting,
       <PeriodTabs value={period} onChange={setPeriod} options={[[1, 'Día'], [7, 'Semana'], [30, 'Mes']]} />
       {/* Called, not mounted: a new component each second would close «Día por día». */}
       {period === 1 ? Day() : Period()}
-      {period !== 1 && <PatternsCard today={today} days={() => patternDays(entries, history, today)} />}
+      {period !== 1 && <PatternsCard today={today} days={() => patternsContext(entries, history, today).days} />}
       {reminder && <p>{reminder} <a href={profilePaths.home} onClick={navigate}>Hacer copia</a></p>}
     </GlassCard>
   )

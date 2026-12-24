@@ -5,7 +5,25 @@ import { mealTypes } from './journal'
 // Contract between the app and the analysis server: only the kitchen, never health records.
 const list = z.string().max(1000)
 
+const names = (max: number, length = 80) => z.array(z.string().min(1).max(length)).max(max)
+
+/** What was learned on the device, reduced to what a recipe needs. Omitted when there is nothing. */
+export const recipeMemorySchema = z.strictObject({
+  /** Tastes the person confirmed. */
+  likes: names(10), dislikes: names(10),
+  /** Seen often in their meals; not necessarily favourites. */
+  frequent: names(12), usualDishes: names(5, 120),
+  /** Recipes they cooked and rated well, with the changes they made. */
+  liked: z.array(z.strictObject({ title: z.string().min(1).max(120), changes: z.string().max(160) })).max(8),
+  /** Recipes they disliked or dismissed. */
+  avoid: names(10, 120),
+  minutes: z.int().min(1).max(600).nullable(),
+})
+
+export type RecipeMemory = z.infer<typeof recipeMemorySchema>
+
 export const recipesRequestSchema = z.strictObject({
+  memory: recipeMemorySchema.optional(),
   meal: z.enum(mealTypes),
   /** Whether ingredients that are not at home may be suggested. */
   extras: z.boolean(),

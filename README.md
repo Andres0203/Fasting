@@ -4,6 +4,10 @@
 
 Estado operativo vigente: [STATUS.md](STATUS.md). Ritmo es el nombre de producto provisional; Fasting es el repositorio. Proyecto independiente de Fechas JAC, Mi Quincena y FarmAnimals. Índice de decisiones: [DECISIONS.md](DECISIONS.md). Continuidad entre agentes: [HANDOFF.md](HANDOFF.md).
 
+## Memoria personal
+
+Cada instalación aprende solo de sus registros: la inferencia se calcula en el teléfono, las suposiciones se confirman y la IA recibe únicamente lo que sirve para cada tarea. [Detalle](docs/tasks/4.0-aprendizaje.md).
+
 ## Desarrollo de la base PWA
 
 Desde la raíz del repositorio con Node 24.22.3 (`nvm use` si está disponible):

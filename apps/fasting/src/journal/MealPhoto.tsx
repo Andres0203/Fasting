@@ -2,6 +2,7 @@ import { Camera, Settings2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { MealAnalysis } from '../data/schemas/meal-analysis'
+import { photoContext } from '../domain/ai/context'
 import { toLocalInput } from '../domain/fasting/timer'
 import { estimateValues } from './forms'
 import { analyzeMeal, compressPhoto, forgetCamera, loadCamera, saveCamera, type CameraConfig } from './meal-camera'
@@ -59,7 +60,7 @@ export function MealPhoto({ journal, showCalories, heading }: { journal: Journal
     if (working) return
     setWorking(true)
     setProblem('')
-    try { setResult(await analyzeMeal(config!, { image: photo, detail: detail.trim() })) }
+    try { setResult(await analyzeMeal(config!, photoContext(photo, detail))) }
     catch (error) { setProblem((error as Error).message) }
     setWorking(false)
   }

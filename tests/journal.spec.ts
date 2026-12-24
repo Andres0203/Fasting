@@ -505,3 +505,61 @@ test('recordatorios: activar, ver las horas, probar y desactivar', async ({ page
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('aprendizaje: valorar, confirmar, ver lo que se envía y apagarlo', async ({ page }) => {
+  const sent: { memory?: { likes: string[]; liked: unknown[] } }[] = []
+  let count = 0
+  await page.route('https://ai.example.test/recipes', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ headers, json: { recipes: [{ title: `Plato ${++count}`, servings: 1, minutes: 20,
+      ingredients: [{ name: 'Brócoli', quantity: '1', atHome: true }], steps: ['Cocina.'], kcalMin: 100, kcalMax: 200 }], note: '' } })
+  })
+  await page.addInitScript(() => localStorage.setItem('ritmo-camera',
+    JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' })))
+  await page.goto('/comidas')
+  const tabs = page.getByRole('group', { name: 'Secciones de Comidas' })
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  const card = page.getByRole('region', { name: 'Recetas' })
+  await card.getByRole('button', { name: 'Proponer recetas' }).click()
+  for (const dish of [1, 2]) {
+    await card.getByRole('button', { name: 'Enviar y proponer' }).click()
+    const proposals = card.getByRole('list', { name: 'Propuestas' })
+    await expect(proposals).toContainText(`Plato ${dish}`)
+    await proposals.getByRole('button', { name: 'La preparé' }).click()
+    await card.getByRole('group', { name: `Qué tal Plato ${dish}` }).getByRole('button', { name: 'Me gustó', exact: true }).click()
+    await expect(card.getByRole('group', { name: `Qué tal Plato ${dish}` }).getByRole('button', { name: 'Me gustó', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await card.getByRole('button', { name: 'Proponer recetas' }).click()
+  }
+  expect(sent[0].memory).toBeUndefined()
+  await tabs.getByRole('button', { name: 'Gustos' }).click()
+  const question = page.getByRole('list', { name: 'Por confirmar' })
+  await expect(question).toContainText('¿Te gusta Brócoli?')
+  await question.getByRole('button', { name: 'Sí', exact: true }).click()
+  await expect(question).toHaveCount(0)
+
+  await page.reload()
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  await card.getByRole('button', { name: 'Proponer recetas' }).click()
+  await expect(card.getByRole('list', { name: 'Lo aprendido que se envía' })).toContainText('Te gusta: Brócoli')
+  await card.getByRole('button', { name: 'Enviar y proponer' }).click()
+  await expect.poll(() => sent.length).toBe(3)
+  expect(sent[2].memory).toMatchObject({ likes: ['Brócoli'] })
+  expect(sent[2].memory!.liked).toHaveLength(2)
+
+  await tabs.getByRole('button', { name: 'Gustos' }).click()
+  await page.getByLabel('Aprender de mis registros').click()
+  await expect(page.getByText('Apagado: no se observa nada')).toBeVisible()
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  await card.getByRole('button', { name: 'Proponer recetas' }).click()
+  await card.getByRole('button', { name: 'Enviar y proponer' }).click()
+  await expect.poll(() => sent.length).toBe(4)
+  expect(sent[3].memory).toBeUndefined()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  for (const name of ['Recetas', 'Gustos']) {
+    await tabs.getByRole('button', { name }).click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  }
+})

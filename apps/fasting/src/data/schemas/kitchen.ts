@@ -7,6 +7,11 @@ import { civilDateSchema, editableMetadata, uuidSchema } from './primitives'
 // Preview records of the kitchen: tastes, what is at home, what to buy and what is planned.
 export const places = ['pantry', 'fridge', 'freezer'] as const
 export const tastesId = '7c0e2a51-5d4b-4c58-9d55-2f6a1f0b9a01'
+export const learningId = '7c0e2a51-5d4b-4c58-9d55-2f6a1f0b9a02'
+export const ratings = ['liked', 'changes', 'disliked'] as const
+export const satieties = ['hungry', 'right', 'full'] as const
+/** What a verdict is about: an inferred taste, an observed habit or a proposed recipe. */
+export const subjects = ['like', 'dislike', 'frequent', 'dish', 'recipe'] as const
 
 const name = z.string().trim().min(1).max(80)
 const quantity = z.string().max(40)
@@ -20,6 +25,18 @@ export const kitchenRecordSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ ...common, kind: z.literal('pantry'), name, quantity, place: z.enum(places) }),
   z.strictObject({ ...common, kind: z.literal('shopping'), name, quantity, done: z.boolean() }),
+  // A recipe the person says they cooked, with what they thought of it. Only these teach tastes.
+  z.strictObject({
+    ...common, kind: z.literal('cooked'), title: z.string().min(1).max(120), date: civilDateSchema,
+    ingredients: z.array(name).max(30), rating: z.enum(ratings).nullable(), satiety: z.enum(satieties).nullable(),
+    minutes: z.int().min(1).max(600).nullable(), changes: z.string().max(300),
+  }),
+  // The person's answer to something observed or proposed. Observations themselves are never stored.
+  z.strictObject({
+    ...common, kind: z.literal('verdict'), subject: z.enum(subjects), name: z.string().min(1).max(120),
+    answer: z.enum(['confirmed', 'rejected']),
+  }),
+  z.strictObject({ ...common, kind: z.literal('learning'), enabled: z.boolean() }),
   // A suggested recipe the person chose to keep.
   z.strictObject({ ...common, kind: z.literal('recipe'), recipe: recipeSchema }),
   // A plan is not what was eaten: `eaten` only marks that the person recorded it as a meal.
@@ -30,6 +47,7 @@ export const kitchenRecordSchema = z.discriminatedUnion('kind', [
 ])
 
 export type KitchenRecord = z.infer<typeof kitchenRecordSchema>
+export type Subject = typeof subjects[number]
 export type KitchenKind = KitchenRecord['kind']
 export type KitchenOf<K extends KitchenKind> = Extract<KitchenRecord, { kind: K }>
 type Content<T> = T extends unknown ? Omit<T, 'id' | 'revision' | 'createdAt' | 'updatedAt'> : never
