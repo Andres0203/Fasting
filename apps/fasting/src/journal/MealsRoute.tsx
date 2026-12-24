@@ -5,6 +5,7 @@ import { toLocalInput } from '../domain/fasting/timer'
 import { knownMeals } from '../domain/journal/known-meals'
 import { lastDays, localDay } from '../domain/journal/summary'
 import { dayLabel, PeriodTabs } from './PeriodTabs'
+import { KitchenPanel, kitchenTabs, type KitchenTab } from '../kitchen/KitchenPanel'
 import { EntryList, Section, type Values } from './EntryList'
 import { digestionForm, digestionSummary, mealForm, mealLabels } from './forms'
 import { MealAssist } from './MealAssist'
@@ -47,6 +48,7 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
   const showCalories = useDisplay(applyAppearance)?.visible('calories') ?? false
   const [day, setDay] = useState('')
   const [period, setPeriod] = useState(7)
+  const [tab, setTab] = useState<'diary' | KitchenTab>('diary')
   const today = localDay(new Date().toISOString())
   const data = journal.data
   const base = showCalories ? mealForm : mealFormWithoutEnergy
@@ -54,7 +56,12 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
     <>
       {journal.error && <p role="alert">{journal.error}</p>}
       <p role="status">{journal.notice}</p>
-      {data ? (() => {
+      <div className="period-tabs" role="group" aria-label="Secciones de Comidas">
+        {Object.entries({ diary: 'Diario', ...kitchenTabs }).map(([key, label]) => (
+          <button type="button" key={key} aria-pressed={tab === key} onClick={() => setTab(key as typeof tab)}>{label}</button>
+        ))}
+      </div>
+      {tab !== 'diary' ? <KitchenPanel tab={tab} journal={journal} today={today} /> : data ? (() => {
         const meals = data.entries.filter(row => row.kind === 'meal')
         const on = (date: string) => meals.filter(row => localDay(row.at) === date)
         const form = {

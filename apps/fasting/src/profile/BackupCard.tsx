@@ -15,7 +15,7 @@ const message = (error: unknown) => error instanceof BackupError ? reasons[error
   : 'No se pudo leer el almacenamiento local. No se cambió nada más.'
 
 type Plan = Awaited<ReturnType<typeof restoreBackup>>
-const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fasting[key] + plan.journal[key]
+const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fasting[key] + plan.journal[key] + plan.kitchen[key]
 
 /** The share sheet is how an installed iPhone app saves to Files or iCloud. */
 function save(file: File) {
@@ -147,7 +147,7 @@ export default function BackupCard() {
   return (
     <GlassCard className="space-y-3" aria-labelledby="backup-heading">
       <h2 id="backup-heading">Copia de seguridad</h2>
-      <p>Tu perfil, ayunos, comidas, bebidas, peso, medidas y bienestar en un archivo que guardas tú. No incluye
+      <p>Tu perfil, ayunos, comidas, cocina, bebidas, peso, medidas y bienestar en un archivo que guardas tú. No incluye
         el código de la cámara ni registros a medias.</p>
       <Section title="Crear una copia">{() => <Export />}</Section>
       <Section title="Restaurar una copia">{() => <Restore />}</Section>

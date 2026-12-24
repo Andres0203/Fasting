@@ -343,8 +343,8 @@ fieldset { min-width: 0; }
 .card-head > h2 { margin-inline-end: auto; }
 .round-action { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: .5rem; }
 
-.period-tabs { display: flex; gap: .25rem; }
-.period-tabs button { flex: 1; min-height: 44px; border: 1px solid var(--accent); border-radius: 999px; font-weight: 500; }
+.period-tabs { display: flex; flex-wrap: wrap; gap: .25rem; }
+.period-tabs button { flex: 1 0 auto; padding-inline: .5rem; min-height: 44px; border: 1px solid var(--accent); border-radius: 999px; font-weight: 500; }
 .period-tabs button[aria-pressed="true"] { background: var(--text-primary); color: var(--background); }
 
 .summary-row { display: flex; align-items: center; gap: .5rem; }
@@ -355,10 +355,18 @@ fieldset { min-width: 0; }
 .known-meal { width: 100%; justify-content: flex-start; text-align: start; }
 
 /* Each recorded meal is its own block, apart from the explanatory text around it. */
-.fast-history[aria-label="Registros: comida"] > li {
+.fast-history[aria-label="Registros: comida"] > li,
+.blocks > li {
   border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
   border-inline-start: 4px solid var(--accent);
   border-radius: 1rem;
   background: var(--background);
   padding: .75rem;
 }
+
+.blocks { display: grid; gap: .5rem; }
+.list-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.bought { text-decoration: line-through; }
+
+/* Five sections in one row on a phone; they still wrap with enlarged text. */
+.period-tabs[aria-label="Secciones de Comidas"] button { font-size: .8125rem; padding-inline: .375rem; }

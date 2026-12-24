@@ -4,6 +4,7 @@ import { fastingPreferenceSchema } from './fasting'
 import { goalSchema, profileSchema } from './health'
 import { appearancePreferenceSchema, metricVisibilitySchema, preferencesSchema } from './preferences'
 import { journalEntrySchema } from './journal'
+import { kitchenRecordSchema } from './kitchen'
 import { utcInstantSchema } from './primitives'
 
 const profileData = z.strictObject({
@@ -28,7 +29,9 @@ export const backupSchema = z.strictObject({
   hydrationGoalMl: z.int().min(1).max(10000).nullable().optional(),
   /** Absent in copies made before the profile was included. */
   profile: profileData.optional(),
-}).refine(file => [file.fasting, file.journal].every(rows => new Set(rows.map(row => row.id)).size === rows.length))
+  /** Absent in copies made before the kitchen existed. */
+  kitchen: z.array(kitchenRecordSchema).optional(),
+}).refine(file => [file.fasting, file.journal, file.kitchen ?? []].every(rows => new Set(rows.map(row => row.id)).size === rows.length))
 
 export type Backup = z.infer<typeof backupSchema>
 
