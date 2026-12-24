@@ -27,7 +27,7 @@ for (const width of [320, 375, 390, 430]) {
       else if (name === 'Hoy') await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
       else if (name === 'Progreso') await expect(page.getByRole('heading', { name: 'Medidas' })).toBeVisible()
       else if (name === 'Bienestar') await expect(page.getByRole('heading', { name: 'Digestión' })).toBeVisible()
-      else await expect(page.getByText('Sección en preparación')).toBeVisible()
+      else await expect(page.getByRole('heading', { name: 'Comidas de hoy' })).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
   })

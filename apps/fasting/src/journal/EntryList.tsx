@@ -63,6 +63,17 @@ function Control({ field, value, onChange }: { field: Field; value: string; onCh
   )
 }
 
+/** A closed section whose content only exists while it is open. */
+export function Section({ title, children }: { title: string; children: () => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="disclosure" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary><span>{title}</span></summary>
+      {open && <div className="space-y-3">{children()}</div>}
+    </details>
+  )
+}
+
 /** Add, edit and delete records of one kind. The open form is kept as a local draft. */
 type Grouping<K extends JournalKind> = {
   key: (entry: EntryOf<K>) => string

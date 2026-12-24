@@ -24,8 +24,8 @@ async function buildRelease(outDir: string, release: string) {
       name: 'label-release-fixture',
       enforce: 'pre',
       transform(code, id) {
-        if (id.endsWith('/src/App.tsx')) {
-          return code.replace('Sección en preparación', `Sección en preparación · versión ${release}`)
+        if (id.endsWith('/src/journal/MealsRoute.tsx')) {
+          return code.replace('>Comidas de hoy<', `>Comidas de hoy · versión ${release}<`)
         }
       },
     }],
@@ -126,7 +126,7 @@ test('dos builds reales conservan la versión anterior hasta que salen sus clien
     expect((await fetch(url + oldScript)).status).toBe(404)
     await context.setOffline(true)
     await first.getByRole('link', { name: 'Comidas' }).click()
-    await expect(first.getByText('Sección en preparación · versión A')).toBeVisible()
+    await expect(first.getByText('Comidas de hoy · versión A')).toBeVisible()
     expect(await first.evaluate(async (path) => (await fetch(path)).ok, oldScript)).toBe(true)
     await first.close()
     expect((await snapshot(other)).waiting).toBe('installed')
@@ -144,7 +144,7 @@ test('dos builds reales conservan la versión anterior hasta que salen sus clien
 
     const updated = await context.newPage()
     await updated.goto(url + '/comidas')
-    await expect(updated.getByText('Sección en preparación · versión B')).toBeVisible()
+    await expect(updated.getByText('Comidas de hoy · versión B')).toBeVisible()
     expect((await snapshot(updated)).script).toBe(newScript)
     expect(await updated.evaluate(async (path) => (await fetch(path)).ok, newScript)).toBe(true)
   } finally {

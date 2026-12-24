@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import { GlassCard, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { EntryOf } from '../data/schemas/journal'
 import { hourlyCautionMl, hydrationTotals, lastHourMl, localDay, recommendedGoalMl } from '../domain/journal/summary'
-import { EntryList } from './EntryList'
+import { EntryList, Section } from './EntryList'
 import { beverageForm, beverageLabels } from './forms'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal, type Journal } from './useJournal'
@@ -39,17 +39,6 @@ function Glass({ total, goal, spilling }: { total: number; goal: number; spillin
         </g>
       )}
     </svg>
-  )
-}
-
-/** A closed section whose content only exists while it is open. */
-function Section({ title, children }: { title: string; children: () => ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <details className="disclosure" onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary><span>{title}</span></summary>
-      {open && <div className="space-y-3">{children()}</div>}
-    </details>
   )
 }
 
