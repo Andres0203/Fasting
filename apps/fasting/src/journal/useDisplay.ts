@@ -8,22 +8,26 @@ export type ApplyAppearance = (value: Pick<AppearancePreference, 'theme' | 'moti
 /**
  * Applies the saved appearance and reports which figures may be shown.
  * `null` while reading; if the profile cannot be read, figures stay hidden.
+ * Also exposes the declared sex, which only selects the hydration reference.
  */
 export function useDisplay(applyAppearance: ApplyAppearance) {
-  const [visible, setVisible] = useState<((key: MetricKey) => boolean) | null>(null)
+  const [display, setDisplay] = useState<{ visible: (key: MetricKey) => boolean; sex: 'male' | 'female' | null } | null>(null)
   useEffect(() => {
     let live = true
     let store: ProfilePreview | undefined
     async function refresh() {
       try {
         store ??= await openProfilePreview()
-        const [metrics, appearance] = await Promise.all([store.metrics(), store.appearance()])
+        const [metrics, appearance, profile] = await Promise.all([store.metrics(), store.appearance(), store.profile()])
         if (!live) return
         applyAppearance(appearance ?? defaultAppearance)
-        setVisible(() => (key: MetricKey) => !metrics.general?.metricsHidden
-          && (metrics.individual.find(row => row.metricKey === key)?.visible ?? defaultMetricVisible(key)))
+        setDisplay({
+          sex: profile?.sexForCalculations ?? null,
+          visible: (key: MetricKey) => !metrics.general?.metricsHidden
+            && (metrics.individual.find(row => row.metricKey === key)?.visible ?? defaultMetricVisible(key)),
+        })
       } catch {
-        if (live) setVisible(() => () => false)
+        if (live) setDisplay({ sex: null, visible: () => false })
       } finally {
         if (!live) store?.close()
       }
@@ -31,5 +35,5 @@ export function useDisplay(applyAppearance: ApplyAppearance) {
     void refresh()
     return () => { live = false; store?.close() }
   }, [applyAppearance])
-  return visible
+  return display
 }

@@ -1,6 +1,13 @@
 import type { EntryOf } from '../../data/schemas/journal'
 import { toLocalInput } from '../fasting/timer'
 
+/**
+ * Daily beverage reference derived from EFSA (2010) adequate intakes of total water, 2.5 L for men
+ * and 2.0 L for women, minus the roughly 20 % that comes with food. Orientative, not a prescription.
+ * Without a declared sex the lower value applies.
+ */
+export const recommendedGoalMl = (sex: 'male' | 'female' | null) => sex === 'male' ? 2000 : 1600
+
 export const localDay = (instant: string) => toLocalInput(instant).slice(0, 10)
 
 export function hydrationTotals(entries: readonly EntryOf<'beverage'>[], day: string) {

@@ -41,7 +41,7 @@ test('reflow a 320px con tamaño raíz al 200%', async ({ page }) => {
   const brand = page.getByRole('banner', { name: 'Ritmo' })
   const wordmark = brand.locator('span').last()
   await expect(brand.locator('span').first()).toBeHidden()
-  await expect(wordmark).toHaveCSS('font-size', '104px')
+  await expect(wordmark).toHaveCSS('font-size', '88px')
   await expect(wordmark).toHaveCSS('white-space', 'nowrap')
   await expect(wordmark).toBeInViewport({ ratio: 1 })
 

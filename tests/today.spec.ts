@@ -27,7 +27,7 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await returned.goto('/')
   await expect(returned.getByRole('timer')).toHaveText(/^03:00:\d\d$/)
   await expect(returned.getByText(/^1[01]:\d\d:\d\d$/).last()).toBeVisible()
-  await expect(returned.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '21')
+  await expect(returned.getByRole('progressbar', { name: 'Progreso hacia la duración orientativa' })).toHaveAttribute('aria-valuenow', '21')
 
   await returned.getByRole('button', { name: 'Corregir inicio' }).click()
   await returned.getByLabel('Inicio del ayuno').fill('2030-01-11T09:00')
@@ -135,7 +135,7 @@ test('reflow a 320px con texto al 200% y cronómetro de ancho estable', async ({
     return width
   }))
   expect(Math.abs(widths[0] - widths[1])).toBeLessThan(1)
-  const ring = (await page.getByRole('progressbar').boundingBox())!
+  const ring = (await page.getByRole('progressbar', { name: 'Progreso hacia la duración orientativa' }).boundingBox())!
   const digits = (await clock.boundingBox())!
   expect(digits.x).toBeGreaterThanOrEqual(ring.x)
   expect(digits.x + digits.width).toBeLessThanOrEqual(ring.x + ring.width)

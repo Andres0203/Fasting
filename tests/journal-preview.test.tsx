@@ -3,7 +3,7 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { EntryOf, JournalInput } from '../apps/fasting/src/data/schemas/journal'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
-import { hydrationTotals, localDay, weightSummary } from '../apps/fasting/src/domain/journal/summary'
+import { hydrationTotals, localDay, recommendedGoalMl, weightSummary } from '../apps/fasting/src/domain/journal/summary'
 
 const time = Date.parse('2030-01-10T17:00:00.000Z')
 const at = new Date(time).toISOString()
@@ -43,10 +43,14 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
     await store.remove({ id: row.id, revision: 2 })
     expect((await store.read()).entries).toHaveLength(2)
 
+    expect((await store.read()).hydrationGoalMl).toBeUndefined()
     await store.setHydrationGoal(2000)
     expect((await store.read()).hydrationGoalMl).toBe(2000)
     await store.setHydrationGoal(null)
     expect((await store.read()).hydrationGoalMl).toBeNull()
+    await store.useRecommendedGoal()
+    expect((await store.read()).hydrationGoalMl).toBeUndefined()
+    expect([recommendedGoalMl('male'), recommendedGoalMl('female'), recommendedGoalMl(null)]).toEqual([2000, 1600, 1600])
   } finally {
     store.close()
   }

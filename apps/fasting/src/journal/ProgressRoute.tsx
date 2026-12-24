@@ -11,7 +11,7 @@ const signed = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1, signDi
 
 export default function ProgressRoute({ applyAppearance }: { applyAppearance: ApplyAppearance }) {
   const journal = useJournal()
-  const visible = useDisplay(applyAppearance)
+  const visible = useDisplay(applyAppearance)?.visible
   const data = journal.data
   const weights = data?.entries.filter(row => row.kind === 'weight') ?? []
   const measures = data?.entries.filter(row => row.kind === 'measure') ?? []
