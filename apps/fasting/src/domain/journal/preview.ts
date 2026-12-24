@@ -6,6 +6,7 @@ import {
   type JournalDraft, type JournalEntry, type JournalInput, type JournalKind,
 } from '../../data/schemas/journal'
 import { nextRevision, validate } from '../../data/schemas/primitives'
+import { emptyCount, merge } from '../backup/records'
 
 // Isolated synthetic store, outside the approved databases and their experimental versions.
 export const journalPreviewDatabase = {
@@ -92,6 +93,21 @@ export async function openJournalPreview(now: () => number = Date.now) {
       await settings.put(validate(journalSettingsSchema, { id: 'settings', hydrationGoalMl }))
     }),
     useRecommendedGoal: () => run('rw', () => settings.delete('settings')),
+    restore: (records: readonly JournalEntry[], goal: number | null | undefined, replace: boolean, write: boolean) =>
+      run('rw', async () => {
+        const count = emptyCount()
+        for (const record of records) {
+          const stored = await entries.get(record.id)
+          const change = merge(stored === undefined ? undefined : validate(journalEntrySchema, stored), record, replace)
+          count[change.result]++
+          if (write && 'row' in change) await entries.put(change.row)
+        }
+        // A goal chosen on this device is only replaced on request.
+        if (write && goal !== undefined && (replace || await settings.get('settings') === undefined)) {
+          await settings.put(validate(journalSettingsSchema, { id: 'settings', hydrationGoalMl: goal }))
+        }
+        return count
+      }),
   }
 }
 
