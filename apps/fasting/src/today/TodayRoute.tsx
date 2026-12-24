@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEventHandler } from 'react'
+import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { EmptyState, GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { PendingChanges } from '../changes/pending-changes'
 import { DomainError } from '../data/errors/domain-error'
@@ -9,6 +9,7 @@ import { openFastingPreview, type FastingPreview, type FastingState } from '../d
 import { clockLabel, fastingProgress, fromLocalInput, spanLabel, timesProblem, toLocalInput } from '../domain/fasting/timer'
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
+import { ConfirmDialog } from '../journal/EntryList'
 import { profilePaths } from '../shell-paths'
 
 type Props = {
@@ -50,28 +51,6 @@ function DurationSelect({ value, onChange }: { value: number | null; onChange: (
         {durations.map(minutes => <option key={minutes} value={minutes}>{durationLabel(minutes)}</option>)}
       </select>
     </label>
-  )
-}
-
-function ConfirmDialog({ title, detail, keepLabel, confirmLabel, keep, confirm }: {
-  title: string; detail: string; keepLabel: string; confirmLabel: string; keep: () => void; confirm: () => void
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
-  return (
-    <dialog ref={dialog} className="change-dialog space-y-4" aria-labelledby="confirm-title"
-      onCancel={event => { event.preventDefault(); keep() }}>
-      <h2 id="confirm-title">{title}</h2>
-      <p>{detail}</p>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton autoFocus onClick={keep}>{keepLabel}</SecondaryButton>
-        <PrimaryButton onClick={confirm}>{confirmLabel}</PrimaryButton>
-      </div>
-    </dialog>
   )
 }
 
@@ -295,7 +274,7 @@ function History({ rows, active, busy, write, register, editing }: {
   )
 }
 
-export default function TodayRoute({ register, navigate, applyAppearance }: Props) {
+export default function TodayRoute({ register, navigate, applyAppearance, children }: Props & { children?: ReactNode }) {
   const [store, setStore] = useState<FastingPreview | null>(null)
   const [state, setState] = useState<FastingState | null>(null)
   // undefined: not read yet. null: the profile has no saved configuration.
@@ -437,6 +416,7 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
             ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
                 busy={busy} write={write} register={register} editing={editing} />
             : <IdleFast preference={preference} busy={busy} write={write} navigate={navigate} />}
+          {children}
           <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing} />
         </>
       )}
