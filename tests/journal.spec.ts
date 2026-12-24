@@ -237,7 +237,7 @@ test('cámara: configura, estima sobre un borrador editable y muestra errores', 
   await expect(card.getByLabel('Qué comiste')).toHaveValue('Arepa, Huevo frito')
   await expect(card.getByLabel('Calorías máximas estimadas (opcional)')).toHaveValue('350')
   await card.getByRole('button', { name: 'Guardar', exact: true }).click()
-  await expect(card.getByRole('listitem')).toContainText('240–350 kcal aprox.')
+  await expect(card.getByRole('list', { name: 'Registros: comida' })).toContainText('240–350 kcal aprox.')
 
   failure = true
   await choose()
@@ -294,4 +294,83 @@ test('copia de seguridad: descargar, borrar y restaurar desde Perfil', async ({ 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   await page.goto('/comidas')
   await expect(meals.getByRole('listitem')).toContainText('Ajiaco')
+})
+
+test('patrones: explica qué envía, pide confirmación y conserva el resultado', async ({ page }) => {
+  const sent: { days: unknown[] }[] = []
+  await page.route('https://ai.example.test/patterns', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ headers, json: { patterns: [{ title: 'Cenas tardías', detail: 'En 3 de 3 días.' }], limits: 'Pocos días.' } })
+  })
+  await page.addInitScript(() => localStorage.setItem('ritmo-camera',
+    JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' })))
+  await page.goto('/comidas')
+  const meals = page.getByRole('region', { name: 'Comidas de hoy' })
+  const earlier = (days: number) => {
+    const date = new Date(Date.now() - days * 86_400_000)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  }
+  for (const day of [earlier(2), earlier(1), '']) {
+    await meals.getByRole('button', { name: 'Registrar comida' }).click()
+    await meals.getByLabel('Qué comiste').fill('Sopa')
+    if (day) await meals.getByLabel('Fecha y hora').fill(`${day}T21:00`)
+    await meals.getByRole('button', { name: 'Guardar', exact: true }).click()
+    await expect(meals.getByRole('button', { name: 'Registrar comida' })).toBeEnabled()
+  }
+  await page.goto('/')
+  const summary = page.getByRole('region', { name: 'Tu día' })
+  await summary.getByRole('button', { name: 'Semana' }).click()
+  const card = page.getByRole('region', { name: 'Patrones' })
+  await card.getByRole('button', { name: 'Analizar mis patrones' }).click()
+  await expect(card).toContainText('OpenAI')
+  expect(sent).toHaveLength(0)
+  await card.getByRole('button', { name: 'Enviar y analizar' }).click()
+  await expect(card).toContainText('Cenas tardías')
+  expect(sent[0].days).toHaveLength(3)
+  await page.reload()
+  await page.getByRole('region', { name: 'Tu día' }).getByRole('button', { name: 'Mes' }).click()
+  await expect(card).toContainText('Cenas tardías')
+})
+
+test('comida escrita: calcula con IA una vez y después reutiliza lo guardado', async ({ page }) => {
+  let calls = 0
+  await page.route('https://ai.example.test/estimate', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    calls++
+    return route.fulfill({ headers, json: {
+      items: [{ name: 'Masa de maíz', portion: '80 g', kcalMin: 120, kcalMax: 160 },
+        { name: 'Queso', portion: '30 g', kcalMin: 80, kcalMax: 110 }],
+      assumptions: 'Una arepa mediana.', confidence: 'medium',
+    } })
+  })
+  await page.addInitScript(() => localStorage.setItem('ritmo-camera',
+    JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' })))
+  await page.goto('/comidas')
+  const card = page.getByRole('region', { name: 'Comidas de hoy' })
+  await card.getByRole('button', { name: 'Registrar comida' }).click()
+  await card.getByLabel('Qué comiste').fill('Arepa con queso')
+  await card.getByRole('button', { name: 'Calcular calorías' }).click()
+  await expect(card.getByRole('list', { name: 'Ingredientes estimados' })).toContainText('Queso · 30 g')
+  await expect(card.getByLabel('Calorías máximas estimadas (opcional)')).toHaveValue('270')
+  await card.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(card.getByRole('list', { name: 'Registros: comida' })).toContainText('200–270 kcal aprox.')
+
+  await card.getByRole('button', { name: 'Registrar comida' }).click()
+  await card.getByLabel('Qué comiste').fill('arepa con QUESO')
+  await card.getByRole('button', { name: 'Calcular calorías' }).click()
+  await expect(card.getByText('sin nuevo análisis', { exact: false })).toBeVisible()
+  await expect(card.getByLabel('Calorías mínimas estimadas (opcional)')).toHaveValue('200')
+  // Typing another meal drops the figures of the previous one.
+  await card.getByLabel('Qué comiste').fill('Sopa')
+  await expect(card.getByLabel('Calorías mínimas estimadas (opcional)')).toHaveValue('')
+  await card.getByRole('button', { name: 'Descartar' }).click()
+
+  await card.getByText('Repetir una comida').click()
+  await card.getByRole('button', { name: /^Arepa con queso/ }).click()
+  await card.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await card.getByText('Repetir una comida').click()
+  expect(calls).toBe(1)
 })

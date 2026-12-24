@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mealItemSchema } from './meal-analysis'
 import { editableMetadata, positiveNumberSchema, utcInstantSchema, uuidSchema } from './primitives'
 
 // Synthetic preview records for meals, hydration, progress and wellbeing. Not an approved production
@@ -23,6 +24,8 @@ export const journalEntrySchema = z.discriminatedUnion('kind', [
     ...common, kind: z.literal('meal'), type: z.enum(mealTypes).nullable(),
     description: z.string().min(1).max(4000), portion: shortText,
     kcalMin: energy, kcalMax: energy,
+    // Breakdown of the estimate, kept so a repeated meal needs no new analysis.
+    items: z.array(mealItemSchema).max(20).default([]),
   }).refine(row => row.kcalMin === null || row.kcalMax === null || row.kcalMin <= row.kcalMax, { path: ['kcalMax'] }),
   z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
   // `at` is when the person woke up.
@@ -50,7 +53,10 @@ export const journalEntrySchema = z.discriminatedUnion('kind', [
 export type JournalEntry = z.infer<typeof journalEntrySchema>
 export type JournalKind = JournalEntry['kind']
 export type EntryOf<K extends JournalKind> = Extract<JournalEntry, { kind: K }>
-type Content<T> = T extends unknown ? Omit<T, 'id' | 'revision' | 'createdAt' | 'updatedAt'> : never
+type Stored<T> = Omit<T, 'id' | 'revision' | 'createdAt' | 'updatedAt'>
+// A meal without a breakdown may omit it; saving fills the empty list.
+type Content<T> = T extends { items: unknown } ? Omit<Stored<T>, 'items'> & Partial<Pick<T, 'items'>>
+  : T extends unknown ? Stored<T> : never
 export type JournalInput = Content<JournalEntry>
 
 // At most one unsaved form per kind. Values are the raw control strings.

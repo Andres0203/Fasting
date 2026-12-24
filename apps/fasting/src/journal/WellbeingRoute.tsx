@@ -15,13 +15,20 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
       <p role="status">{journal.notice}</p>
       {data ? (
         <>
-          <GlassCard className="space-y-4" aria-labelledby="sleep-heading">
-            <h2 id="sleep-heading">Sueño</h2>
-            <EntryList form={sleepForm} journal={journal} rows={data.entries.filter(row => row.kind === 'sleep')}
-              addLabel="Registrar sueño" empty="Sin registros de sueño."
-              summarize={row => <p className="font-medium">{showSleep
-                ? [minutesLabel((Date.parse(row.at) - Date.parse(row.bedAt)) / 60_000), row.quality && `calidad ${row.quality}/5`].filter(Boolean).join(' · ')
-                : 'Sueño registrado'}</p>} />
+          <GlassCard className="space-y-4" aria-labelledby="digestion-heading">
+            <h2 id="digestion-heading">Digestión</h2>
+            <p>Registro personal. No diagnostica ni atribuye causas.</p>
+            <EntryList form={digestionForm} journal={journal} rows={data.entries.filter(row => row.kind === 'digestion')}
+              addLabel="Registrar digestión" empty="Sin registros de digestión."
+              summarize={row => {
+                const meal = data.entries.find(entry => entry.kind === 'meal' && entry.id === row.mealId)
+                return (
+                  <>
+                    {digestionSummary(row)}
+                    {meal?.kind === 'meal' && <p className="text-muted">Después de: {meal.description}</p>}
+                  </>
+                )
+              }} />
           </GlassCard>
           <GlassCard className="space-y-4" aria-labelledby="mood-heading">
             <h2 id="mood-heading">Hambre y ansiedad</h2>
@@ -37,20 +44,13 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
                 </>
               )} />
           </GlassCard>
-          <GlassCard className="space-y-4" aria-labelledby="digestion-heading">
-            <h2 id="digestion-heading">Digestión</h2>
-            <p>Registro personal. No diagnostica ni atribuye causas.</p>
-            <EntryList form={digestionForm} journal={journal} rows={data.entries.filter(row => row.kind === 'digestion')}
-              addLabel="Registrar digestión" empty="Sin registros de digestión."
-              summarize={row => {
-                const meal = data.entries.find(entry => entry.kind === 'meal' && entry.id === row.mealId)
-                return (
-                  <>
-                    {digestionSummary(row)}
-                    {meal?.kind === 'meal' && <p className="text-muted">Después de: {meal.description}</p>}
-                  </>
-                )
-              }} />
+          <GlassCard className="space-y-4" aria-labelledby="sleep-heading">
+            <h2 id="sleep-heading">Sueño</h2>
+            <EntryList form={sleepForm} journal={journal} rows={data.entries.filter(row => row.kind === 'sleep')}
+              addLabel="Registrar sueño" empty="Sin registros de sueño."
+              summarize={row => <p className="font-medium">{showSleep
+                ? [minutesLabel((Date.parse(row.at) - Date.parse(row.bedAt)) / 60_000), row.quality && `calidad ${row.quality}/5`].filter(Boolean).join(' · ')
+                : 'Sueño registrado'}</p>} />
           </GlassCard>
         </>
       ) : !journal.error && <GlassCard><p>Abriendo tus registros…</p></GlassCard>}

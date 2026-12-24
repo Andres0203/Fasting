@@ -78,3 +78,41 @@ it('libera la reserva si el proveedor rechaza y no entrega resultados incompleto
     expect([response.status, await response.json()]).toEqual([502, { error: 'incomplete' }])
   }
 })
+
+const day = {
+  date: '2030-01-10', fastHours: 14, meals: [{ time: '12:30', description: 'Arepa' }], drinksMl: 1500,
+  sleepHours: 7, bedTime: '23:00', wakeTime: '06:00', symptoms: ['gas'], hunger: 3, anxiety: null,
+}
+const patterns = { patterns: [{ title: 'Gases', detail: 'Un día.' }], limits: 'Pocos datos.' }
+const ask = (body: unknown) => worker.fetch(new Request('https://ai.test/patterns', {
+  method: 'POST', headers: { Origin: origin, Authorization: `Bearer ${code}` }, body: JSON.stringify(body),
+}), env)
+
+it('analiza patrones solo con los campos acordados, sin guardarlos en el proveedor y dentro del tope', async () => {
+  env.MONTHLY_BUDGET_USD = '1'
+  for (const bad of [{ days: [] }, { days: [{ ...day, weight: 70 }] }, { days: [day], name: 'x' }]) {
+    expect((await ask(bad)).status).toBe(400)
+  }
+  expect((await ask({ days: [{ ...day, meals: [{ time: '12:30', description: 'x'.repeat(70_000) }] }] })).status).toBe(413)
+  expect(spent.size).toBe(0)
+  provider.mockResolvedValueOnce(completed(patterns))
+  const response = await ask({ days: [day] })
+  expect([response.status, await response.json()]).toEqual([200, patterns])
+  const sent = JSON.parse(String((provider.mock.calls[0] as [string, RequestInit])[1].body))
+  expect(sent).toMatchObject({ store: false, max_output_tokens: 3000, text: { format: { name: 'patterns' } } })
+  expect(total()).toBeCloseTo(0.007)
+})
+
+it('estima una comida escrita enviando solo nombre y porción', async () => {
+  env.MONTHLY_BUDGET_USD = '1'
+  const post = (body: unknown) => worker.fetch(new Request('https://ai.test/estimate', {
+    method: 'POST', headers: { Origin: origin, Authorization: `Bearer ${code}` }, body: JSON.stringify(body),
+  }), env)
+  expect((await post({ description: '', portion: '' })).status).toBe(400)
+  expect((await post({ description: 'Arepa', portion: '', weight: 70 })).status).toBe(400)
+  const response = await post({ description: 'Arepa con queso', portion: '1 unidad' })
+  expect([response.status, await response.json()]).toEqual([200, estimate])
+  const sent = JSON.parse(String((provider.mock.calls[0] as [string, RequestInit])[1].body))
+  expect(sent.input[0].content).toEqual([{ type: 'input_text', text: '{"description":"Arepa con queso","portion":"1 unidad"}' }])
+  expect(sent.store).toBe(false)
+})

@@ -351,3 +351,14 @@ fieldset { min-width: 0; }
 .summary-row > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .summary-row > .round-action { flex: none; }
 .summary-gap { flex: none; width: 44px; }
+
+.known-meal { width: 100%; justify-content: flex-start; text-align: start; }
+
+/* Each recorded meal is its own block, apart from the explanatory text around it. */
+.fast-history[aria-label="Registros: comida"] > li {
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-inline-start: 4px solid var(--accent);
+  border-radius: 1rem;
+  background: var(--background);
+  padding: .75rem;
+}

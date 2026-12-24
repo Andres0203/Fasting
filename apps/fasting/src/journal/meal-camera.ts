@@ -1,4 +1,5 @@
-import { mealAnalysisSchema, type AnalysisRequest } from '../data/schemas/meal-analysis'
+import { mealAnalysisSchema, type AnalysisRequest, type EstimateRequest } from '../data/schemas/meal-analysis'
+import { patternsSchema, type PatternsRequest } from '../data/schemas/patterns'
 
 // Server address and access code live on this device only; the provider key never does.
 const key = 'ritmo-camera'
@@ -38,17 +39,18 @@ export async function compressPhoto(file: Blob, side = 1024) {
 
 const messages: Record<string, string> = {
   code: 'El código de acceso no coincide con el del servidor.',
-  budget: 'Se alcanzó el tope de gasto del mes. Puedes registrar la comida a mano.',
+  budget: 'Se alcanzó el tope de gasto del mes. Puedes seguir registrando a mano.',
   too_large: 'La foto es demasiado grande.',
   provider: 'El servicio de análisis no respondió. Inténtalo más tarde o registra a mano.',
-  incomplete: 'No se obtuvo un resultado utilizable. Prueba otra foto o registra a mano.',
+  incomplete: 'No se obtuvo un resultado utilizable. Inténtalo de nuevo más tarde.',
+  not_found: 'El servidor todavía no tiene esta función: hay que publicarlo de nuevo.',
 }
 const unreachable = 'No se pudo conectar con el servidor. Revisa tu conexión y la dirección configurada.'
 
-export async function analyzeMeal(config: CameraConfig, request: AnalysisRequest) {
+async function send(config: CameraConfig, path: string, request: unknown) {
   let response: Response
   try {
-    response = await fetch(`${config.url}/analyze`, {
+    response = await fetch(`${config.url}${path}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${config.code}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(request),
@@ -59,7 +61,23 @@ export async function analyzeMeal(config: CameraConfig, request: AnalysisRequest
   }
   const body = await response.json().catch(() => null) as { error?: string } | null
   if (!response.ok) throw new Error(messages[body?.error ?? ''] ?? unreachable)
-  const analysis = mealAnalysisSchema.safeParse(body)
+  return body
+}
+
+export async function analyzeMeal(config: CameraConfig, request: AnalysisRequest) {
+  const analysis = mealAnalysisSchema.safeParse(await send(config, '/analyze', request))
   if (!analysis.success) throw new Error(messages.incomplete)
   return analysis.data
+}
+
+export async function analyzePatterns(config: CameraConfig, request: PatternsRequest) {
+  const patterns = patternsSchema.safeParse(await send(config, '/patterns', request))
+  if (!patterns.success) throw new Error(messages.incomplete)
+  return patterns.data
+}
+
+export async function estimateMeal(config: CameraConfig, request: EstimateRequest) {
+  const estimate = mealAnalysisSchema.safeParse(await send(config, '/estimate', request))
+  if (!estimate.success) throw new Error(messages.incomplete)
+  return estimate.data
 }

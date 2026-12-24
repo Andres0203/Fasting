@@ -166,3 +166,31 @@ it('promedia la semana solo con los días registrados y las horas alrededor de m
   expect(backupReminder(at(1, 12), at(19, 12), now)).toBeNull()
   expect(backupReminder(at(1, 12), at(10, 12), now)).toContain('10 días')
 })
+
+it('envía para analizar solo lo acordado, sin peso, calorías, porciones ni notas', async () => {
+  const { patternDays } = await import('../apps/fasting/src/domain/journal/patterns')
+  const { patternsRequestSchema } = await import('../apps/fasting/src/data/schemas/patterns')
+  const at = (hour: number) => new Date(2030, 0, 10, hour).toISOString()
+  const rows = [
+    { kind: 'meal', at: at(12), description: 'Arepa', portion: 'dos', kcalMin: 100, kcalMax: 200, notes: 'privado' },
+    { kind: 'weight', at: at(7), value: 70 },
+    { kind: 'mood', at: at(13), hunger: 3, anxiety: null, emotion: 'privado' },
+    { kind: 'sleep', at: at(6), bedAt: new Date(2030, 0, 9, 23).toISOString(), quality: 4 },
+  ] as unknown as Parameters<typeof patternDays>[0]
+  const days = patternDays(rows, [], '2030-01-10')
+  expect(patternsRequestSchema.parse({ days }).days).toEqual([{
+    date: '2030-01-10', fastHours: null, meals: [{ time: '12:00', description: 'Arepa' }], drinksMl: 0,
+    sleepHours: 7, bedTime: '23:00', wakeTime: '06:00', symptoms: [], hunger: 3, anxiety: null,
+  }])
+  expect(JSON.stringify(days)).not.toMatch(/privado|kcal|70|dos/)
+})
+
+it('reconoce una comida repetida sin tildes ni mayúsculas y conserva sus cifras', async () => {
+  const { knownMeals, matchingMeals } = await import('../apps/fasting/src/domain/journal/known-meals')
+  const meal = (day: number, description: string, kcalMin: number | null) =>
+    ({ kind: 'meal', id: String(day), at: new Date(2030, 0, day).toISOString(), description, portion: null, kcalMin }) as never
+  const rows = [meal(1, 'Caldo de costilla', 200), meal(2, 'caldo  de COSTILLA', null), meal(3, 'Arepa', 150)]
+  expect(knownMeals(rows).map(found => [found.meal.kcalMin, found.times])).toEqual([[200, 2], [150, 1]])
+  expect(matchingMeals(rows, 'costílla cal')).toHaveLength(1)
+  expect(matchingMeals(rows, 'ar')).toHaveLength(0)
+})

@@ -7,11 +7,13 @@ import { backupReminder, lastBackupKey } from '../domain/backup/reminder'
 import { spanLabel } from '../domain/fasting/timer'
 import { daySummary, minutesLabel, periodSummary } from '../domain/journal/summary'
 import { Section } from '../journal/EntryList'
+import { patternDays } from '../domain/journal/patterns'
 import { symptomLabels } from '../journal/forms'
 import { dayLabel, PeriodTabs } from '../journal/PeriodTabs'
 import { useDisplay, type ApplyAppearance } from '../journal/useDisplay'
 import { useJournal } from '../journal/useJournal'
 import { profilePaths, shellDestinations } from '../shell-paths'
+import { PatternsCard } from './PatternsCard'
 
 const number = new Intl.NumberFormat('es-CO', { useGrouping: 'always', maximumFractionDigits: 0 })
 const decimal = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 })
@@ -141,6 +143,7 @@ export function DaySummary({ active, history, now, today, navigate, editFasting,
       <PeriodTabs value={period} onChange={setPeriod} options={[[1, 'Día'], [7, 'Semana'], [30, 'Mes']]} />
       {/* Called, not mounted: a new component each second would close «Día por día». */}
       {period === 1 ? Day() : Period()}
+      {period !== 1 && <PatternsCard today={today} days={() => patternDays(entries, history, today)} />}
       {reminder && <p>{reminder} <a href={profilePaths.home} onClick={navigate}>Hacer copia</a></p>}
     </GlassCard>
   )
