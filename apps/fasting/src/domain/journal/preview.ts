@@ -47,7 +47,8 @@ export async function openJournalPreview(now: () => number = Date.now) {
       return {
         entries: rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)),
         drafts: (await drafts.toArray()).map(row => validate(journalDraftSchema, row)),
-        hydrationGoalMl: stored === undefined ? null : validate(journalSettingsSchema, stored).hydrationGoalMl,
+        // undefined: nothing chosen, use the reference. null: the goal is turned off.
+        hydrationGoalMl: stored === undefined ? undefined : validate(journalSettingsSchema, stored).hydrationGoalMl,
       }
     }),
     /** Creates or replaces a record and drops the draft of that form. A quick add keeps the draft. */
@@ -84,6 +85,7 @@ export async function openJournalPreview(now: () => number = Date.now) {
     setHydrationGoal: (hydrationGoalMl: number | null) => run('rw', async () => {
       await settings.put(validate(journalSettingsSchema, { id: 'settings', hydrationGoalMl }))
     }),
+    useRecommendedGoal: () => run('rw', () => settings.delete('settings')),
   }
 }
 

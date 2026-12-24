@@ -64,9 +64,28 @@ function Control({ field, value, onChange }: { field: Field; value: string; onCh
 }
 
 /** Add, edit and delete records of one kind. The open form is kept as a local draft. */
-export function EntryList<K extends JournalKind>({ form, journal, rows, summarize, addLabel, empty }: {
+type Grouping<K extends JournalKind> = {
+  key: (entry: EntryOf<K>) => string
+  summarize: (entries: EntryOf<K>[]) => ReactNode
+}
+
+/** Repeated records shown as one line; the individual ones appear on demand. */
+function Group({ summary, children }: { summary: ReactNode; children: () => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="disclosure" onToggle={event => setOpen(event.currentTarget.open)}>
+      <summary>{summary}</summary>
+      {open && <ol className="fast-history">{children()}</ol>}
+    </details>
+  )
+}
+
+export function EntryList<K extends JournalKind>({ form, journal, rows, summarize, addLabel, empty, group, children }: {
   form: EntryForm<K>; journal: Journal; rows: EntryOf<K>[]
   summarize: (entry: EntryOf<K>) => ReactNode; addLabel: string; empty: string
+  group?: Grouping<K>
+  /** Extra sections that list other records with the same actions and share this form. */
+  children?: (list: (rows: EntryOf<K>[], empty: string) => ReactNode) => ReactNode
 }) {
   const draft = journal.data!.drafts.find(row => row.kind === form.kind) ?? null
   const [adding, setAdding] = useState(false)
@@ -74,6 +93,10 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
   const [deleting, setDeleting] = useState<EntryOf<K> | null>(null)
   const [count, setCount] = useState(5)
   const open = adding || draft !== null
+  const formRef = useRef<HTMLFormElement>(null)
+  // Editing can start from a section further down than the form.
+  const editingId = draft?.entryId
+  useEffect(() => { if (editingId) formRef.current?.scrollIntoView({ block: 'nearest' }) }, [editingId])
   // Opening a form does not create a draft; the first change does.
   const [initialAt, setInitialAt] = useState('')
   const all = journal.data!.entries.filter(row => row.kind === form.kind) as EntryOf<K>[]
@@ -102,6 +125,37 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
     if (await journal.write(store => store.save(input, editing), 'Guardado en este dispositivo.')) setAdding(false)
   }
 
+  const item = (row: EntryOf<K>) => (
+    <li key={row.id} className="space-y-2">
+      <div>
+        <div>{summarize(row)}</div>
+        <p className="text-muted">{formatInstant(row.at)}</p>
+        {row.notes && <p>{row.notes}</p>}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <SecondaryButton disabled={journal.busy || open} aria-label={`Editar ${form.name} del ${formatInstant(row.at)}`}
+          onClick={() => journal.keepDraft({
+            kind: form.kind, entryId: row.id, revision: row.revision,
+            values: { ...form.toValues(row), at: toLocalInput(row.at), notes: row.notes ?? '' },
+          })}>Editar</SecondaryButton>
+        <SecondaryButton disabled={journal.busy} aria-label={`Borrar ${form.name} del ${formatInstant(row.at)}`}
+          onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
+      </div>
+    </li>
+  )
+
+  function renderRows(shown: EntryOf<K>[], none: string) {
+    if (shown.length === 0) return <p>{none}</p>
+    if (!group) {
+      return <ol className="fast-history" aria-label={`Registros: ${form.name}`}>{shown.slice(0, count).map(item)}</ol>
+    }
+    const groups = new Map<string, EntryOf<K>[]>()
+    for (const row of shown) groups.set(group.key(row), [...groups.get(group.key(row)) ?? [], row])
+    return [...groups].map(([key, members]) => (
+      <Group key={key} summary={group.summarize(members)}>{() => members.map(item)}</Group>
+    ))
+  }
+
   return (
     <div className="space-y-3">
       {!open && (
@@ -110,7 +164,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
         </PrimaryButton>
       )}
       {open && (
-        <form className="space-y-3" noValidate aria-label={form.name} onSubmit={event => { event.preventDefault(); void save() }}>
+        <form ref={formRef} className="space-y-3" noValidate aria-label={form.name} onSubmit={event => { event.preventDefault(); void save() }}>
           <fieldset className="space-y-3" disabled={journal.busy}>
             <p className="font-medium">{draft?.entryId ? 'Editar registro' : 'Nuevo registro'}</p>
             {form.fields.map(field => (
@@ -131,29 +185,9 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
           </fieldset>
         </form>
       )}
-      {rows.length === 0 ? <p>{empty}</p> : (
-        <ol className="fast-history" aria-label={`Registros: ${form.name}`}>
-          {rows.slice(0, count).map(row => (
-            <li key={row.id} className="space-y-2">
-              <div>
-                <div>{summarize(row)}</div>
-                <p className="text-muted">{formatInstant(row.at)}</p>
-                {row.notes && <p>{row.notes}</p>}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <SecondaryButton disabled={journal.busy || open} aria-label={`Editar ${form.name} del ${formatInstant(row.at)}`}
-                  onClick={() => journal.keepDraft({
-                    kind: form.kind, entryId: row.id, revision: row.revision,
-                    values: { ...form.toValues(row), at: toLocalInput(row.at), notes: row.notes ?? '' },
-                  })}>Editar</SecondaryButton>
-                <SecondaryButton disabled={journal.busy} aria-label={`Borrar ${form.name} del ${formatInstant(row.at)}`}
-                  onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      {rows.length > count && <SecondaryButton onClick={() => setCount(count + 10)}>Ver más</SecondaryButton>}
+      {renderRows(rows, empty)}
+      {!group && rows.length > count && <SecondaryButton onClick={() => setCount(count + 10)}>Ver más</SecondaryButton>}
+      {children?.(renderRows)}
       {deleting && <ConfirmDialog title="¿Borrar este registro?"
         detail={`Se eliminará el registro del ${formatInstant(deleting.at)}. No se puede recuperar.`}
         keepLabel="Conservar" confirmLabel="Sí, borrar" keep={() => setDeleting(null)} confirm={() => {

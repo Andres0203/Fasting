@@ -81,10 +81,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.25rem;
+  gap: .25rem;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+  padding: max(.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
     max(.75rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   background:
     radial-gradient(ellipse at 0 25%, var(--ambient-sand), transparent 44%),
@@ -101,15 +101,15 @@
 }
 
 .brand span { grid-area: 1 / 1; white-space: nowrap; }
-.brand span:first-child { font-size: 2.5rem; letter-spacing: .22em; opacity: .16; }
-.brand span:last-child { font: 400 3.25rem / 1.35 Sacramento, cursive; }
+.brand span:first-child { font-size: 2rem; letter-spacing: .22em; opacity: .16; }
+.brand span:last-child { font: 400 2.75rem / 1.1 Sacramento, cursive; }
 
 @container (max-width: 9rem) {
   .brand span:first-child { display: none; }
 }
 
 main { width: min(100%, 34rem); flex: 1; }
-h1 { font-size: 2rem; font-weight: 500; line-height: 1.15; }
+h1 { font-size: 1.75rem; font-weight: 500; line-height: 1.15; }
 h2 { font-size: 1.375rem; font-weight: 500; line-height: 1.25; }
 
 .update-notice, .change-dialog {
@@ -263,3 +263,36 @@ html { scroll-padding-block-end: 8rem; }
 .weight-chart polyline { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linejoin: round; }
 .weight-chart .dot { fill: var(--text-primary); stroke: var(--background); stroke-width: 2; }
 .weight-chart .hit { fill: transparent; }
+
+.island { margin-top: 1rem; }
+
+/* Hydration uses the semantic information colour; text stays in the text tokens. */
+:root { --water: #5E7F8C; }
+:root[data-theme="dark"] { --water: #9DBBC7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --water: #9DBBC7; } }
+
+.hydration-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
+.water-glass { width: 6rem; flex: none; }
+.water-glass .rim { fill: none; stroke: var(--text-primary); stroke-width: 2.5; stroke-linejoin: round; }
+.water-glass .water { fill: var(--water); }
+.water-glass .level { transition: transform .8s ease; }
+.water-glass .wave { animation: wave 4s linear infinite; }
+@keyframes wave { to { transform: translateX(-40px); } }
+
+.hydration-total { font-size: 2rem; font-weight: 500; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.quick-add { display: grid; grid-template-columns: repeat(auto-fit, minmax(4rem, 1fr)); gap: .5rem; }
+.disclosure > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1rem; min-height: 44px; cursor: pointer; font-weight: 500; }
+.disclosure > summary::after { content: "›"; }
+.disclosure[open] > summary::after { transform: rotate(90deg); }
+.disclosure > summary > span:first-child { margin-inline-end: auto; }
+
+.main-action { width: 100%; }
+.action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .5rem; }
+.icon-action { flex-direction: column; gap: .125rem; font-size: .8125rem; line-height: 1.2; text-align: center; }
+.start-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.start-row > .main-action { flex: 1 1 10rem; width: auto; }
+.duration-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem .75rem; }
+.duration-field select { width: auto; flex: 1 1 8rem; }
+
+/* An empty live region stays for announcements without taking space. */
+[role="status"]:empty { margin: 0 !important; }
