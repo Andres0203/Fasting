@@ -111,3 +111,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Menú de restaurante — integrado (PR #38)
 [Registro](docs/tasks/5.0-menu.md). Servidor publicado.
+
+## Lo que Ritmo sabe de mí B05 — integrado (PR #39)
+[Registro](docs/tasks/4.3-memoria.md). Sin cambios en el servidor. Pendiente B06.

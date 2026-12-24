@@ -2,6 +2,7 @@ import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/c
 import type { JournalEntry } from '../data/schemas/journal'
 import type { Subject } from '../data/schemas/kitchen'
 import { culinaryMemory, habitDays, habitThreshold, tasteThreshold } from '../domain/learning/culinary'
+import { learningState } from '../domain/learning/areas'
 import { Section } from '../journal/EntryList'
 import { mealLabels } from '../journal/forms'
 import type { Kitchen } from './useKitchen'
@@ -15,17 +16,19 @@ export function Learned({ kitchen, entries, today }: { kitchen: Kitchen; entries
   const records = kitchen.records!
   const memory = culinaryMemory(entries, records, today)
   const verdicts = records.filter(row => row.kind === 'verdict')
+  const { enabled } = learningState(records)
   const answer = (subject: Subject, name: string, value: 'confirmed' | 'rejected') =>
     void kitchen.write(store => store.answer(subject, name, value))
   return (
     <section className="space-y-3" aria-labelledby="learned-heading">
       <h3 id="learned-heading">Lo que Ritmo ha observado</h3>
       <label className="choice">
-        <input type="checkbox" key={String(memory.enabled)} defaultChecked={memory.enabled} disabled={kitchen.busy}
-          onChange={() => void kitchen.write(store => store.setLearning(!memory.enabled))} />
+        <input type="checkbox" key={String(enabled)} defaultChecked={enabled} disabled={kitchen.busy}
+          onChange={() => void kitchen.write(store => store.setLearning(!enabled))} />
         Aprender de mis registros
       </label>
-      {!memory.enabled ? <p>Apagado: no se observa nada ni se envía nada aprendido. Tus registros siguen guardados.</p> : (
+      {!memory.enabled ? <p>{enabled ? 'Cocina está apagada en Perfil → Lo que Ritmo sabe de mí.'
+        : 'Apagado: no se observa nada ni se envía nada aprendido. Tus registros siguen guardados.'}</p> : (
         <>
           <p className="text-muted">Se calcula en tu teléfono. Solo al pedir recetas se envía la parte que sirve para eso.</p>
           {memory.ingredients.length + memory.dishes.length === 0 && (

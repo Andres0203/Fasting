@@ -666,3 +666,41 @@ test('menú: recomienda con las alergias, avisa en el teléfono y registra lo el
   await card.getByText('Elegir del menú').click()
   await expect(results).toContainText('Pescado a la plancha')
 })
+
+test('lo que Ritmo sabe: controles por área y respuestas que se cambian y borran', async ({ page }) => {
+  await page.goto('/comidas')
+  await page.getByRole('group', { name: 'Secciones de Comidas' }).getByRole('button', { name: 'Gustos' }).click()
+  await expect(page.getByRole('region', { name: 'Gustos y alergias' })).toContainText('Lo que Ritmo ha observado')
+  // An invented earlier answer.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('ritmo-preview-kitchen')
+    open.onerror = () => fail(open.error)
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('records', 'readwrite')
+      const at = new Date().toISOString()
+      transaction.objectStore('records').put({ id: crypto.randomUUID(), revision: 1, createdAt: at, updatedAt: at, kind: 'verdict', subject: 'avoid', name: 'Cebolla', answer: 'confirmed' })
+      transaction.oncomplete = () => { open.result.close(); done() }
+    }
+  }))
+  await page.goto('/perfil')
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
+  const card = page.getByRole('region', { name: 'Lo que Ritmo sabe de mí' })
+  await card.getByText('Ver y controlar').click()
+  await card.getByLabel('Rutinas').click()
+  await expect(card.getByLabel('Rutinas')).not.toBeChecked()
+  await expect(card.getByText('Observado en mis rutinas')).toHaveCount(0)
+  await card.getByText('Mis respuestas').click()
+  await card.getByRole('button', { name: 'Cambiar respuesta sobre Cebolla' }).click()
+  await expect(card).toContainText('Coincidencia descartada: Cebolla')
+  await card.getByRole('button', { name: 'Borrar todas mis respuestas' }).click()
+  await card.getByRole('button', { name: 'Sí, borrar' }).click()
+  await expect(card).toContainText('Todavía no has respondido nada.')
+  await page.goto('/progreso')
+  await expect(page.getByRole('region', { name: 'Tus rutinas' })).toContainText('apagado')
+  await page.goto('/perfil')
+  await card.getByText('Ver y controlar').click()
+  await expect(card.getByLabel('Rutinas')).not.toBeChecked()
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})

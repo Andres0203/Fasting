@@ -5,6 +5,7 @@ import type { JournalEntry } from '../apps/fasting/src/data/schemas/journal'
 import type { KitchenRecord } from '../apps/fasting/src/data/schemas/kitchen'
 import { recipesContext } from '../apps/fasting/src/domain/ai/context'
 import { appetite } from '../apps/fasting/src/domain/learning/appetite'
+import { learns } from '../apps/fasting/src/domain/learning/areas'
 import { digestionMemory } from '../apps/fasting/src/domain/learning/digestion'
 
 const today = '2026-03-30'
@@ -72,4 +73,13 @@ it('hambre: compara con suficientes días y no invita a alargar el ayuno', () =>
   expect(get('fast-hunger').lines.at(-1)).toContain('no hace falta alargar un ayuno')
   expect(get('triggers').lines).toEqual(['Estrés: 10 veces.'])
   expect(get('sleep-hunger').lines).toEqual([])
+})
+
+it('cada área se apaga por separado sin quitar las restricciones declaradas', () => {
+  const learning = (enabled: boolean, off: ('cooking' | 'digestion')[]) => ({ ...base(at(0, 1)), kind: 'learning', enabled, off }) as unknown as KitchenRecord
+  expect(learns([], 'digestion')).toBe(true)
+  expect(learns([learning(true, ['cooking'])], 'cooking')).toBe(false)
+  expect(learns([learning(true, ['cooking'])], 'digestion')).toBe(true)
+  expect(learns([learning(false, [])], 'routines')).toBe(false)
+  expect(recipesContext([learning(true, ['cooking']), verdict('Cebolla', 'confirmed')], history, 'lunch', true, today).excluded).toBe('Cebolla')
 })

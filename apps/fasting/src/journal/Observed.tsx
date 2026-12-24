@@ -3,6 +3,7 @@ import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/
 import type { JournalEntry } from '../data/schemas/journal'
 import { appetite } from '../domain/learning/appetite'
 import { digestionDays, digestionMemory, evaluatedNeeded, windows, type Food, type Level } from '../domain/learning/digestion'
+import { learns } from '../domain/learning/areas'
 import { avoided } from '../domain/learning/restrictions'
 import { localDay } from '../domain/journal/summary'
 import { useKitchen, type Kitchen } from '../kitchen/useKitchen'
@@ -102,20 +103,22 @@ export function Observed({ entries }: { entries: readonly JournalEntry[] }) {
   const kitchen = useKitchen()
   if (failed) return <GlassCard><p role="alert">No se pudo leer el historial de ayunos.</p></GlassCard>
   if (!fasts || !kitchen.records) return null
-  const enabled = kitchen.records.find(row => row.kind === 'learning')?.enabled ?? true
+  const foods = learns(kitchen.records, 'digestion')
+  const hunger = learns(kitchen.records, 'appetite')
   const today = localDay(new Date().toISOString())
   return (
     <GlassCard className="space-y-4" aria-labelledby="observed-heading">
       <h2 id="observed-heading">Lo que se observa</h2>
       {kitchen.error && <p role="alert">{kitchen.error}</p>}
-      {!enabled ? <p>El aprendizaje está apagado. Se enciende en Comidas → Gustos.</p> : (
+      {!foods && !hunger && <p>El aprendizaje está apagado. Se enciende en Perfil → Lo que Ritmo sabe de mí.</p>}
+      {foods && <Foods kitchen={kitchen} entries={entries} today={today} />}
+      {hunger && (
         <>
-          <Foods kitchen={kitchen} entries={entries} today={today} />
           <h3>Hambre y ansiedad</h3>
           <PatternList patterns={appetite(entries, fasts, today)} />
-          <p className="text-muted">Si hay molestias intensas o persistentes, consulta a un médico.</p>
         </>
       )}
+      {(foods || hunger) && <p className="text-muted">Si hay molestias intensas o persistentes, consulta a un médico.</p>}
     </GlassCard>
   )
 }
