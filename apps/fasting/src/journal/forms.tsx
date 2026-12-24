@@ -41,10 +41,18 @@ export const mealForm: EntryForm<'meal'> = {
     { name: 'type', label: 'Momento (opcional)', type: 'select', options: [['', 'Sin indicar'], ...Object.entries(mealLabels)] },
     { name: 'description', label: 'Qué comiste', type: 'textarea' },
     { name: 'portion', label: 'Porción o cantidad (opcional)', type: 'text' },
+    { name: 'kcalMin', label: 'Calorías mínimas estimadas (opcional)', type: 'number' },
+    { name: 'kcalMax', label: 'Calorías máximas estimadas (opcional)', type: 'number' },
   ],
-  blank: { type: '', description: '', portion: '' },
-  toValues: row => ({ type: optional(row.type), description: row.description, portion: optional(row.portion) }),
-  toFields: values => ({ type: values.type || null, description: values.description?.trim() ?? '', portion: text(values.portion) }),
+  blank: { type: '', description: '', portion: '', kcalMin: '', kcalMax: '' },
+  toValues: row => ({
+    type: optional(row.type), description: row.description, portion: optional(row.portion),
+    kcalMin: optional(row.kcalMin), kcalMax: optional(row.kcalMax),
+  }),
+  toFields: values => ({
+    type: values.type || null, description: values.description?.trim() ?? '', portion: text(values.portion),
+    kcalMin: number(values.kcalMin), kcalMax: number(values.kcalMax),
+  }),
 }
 
 export const weightForm: EntryForm<'weight'> = {

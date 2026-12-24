@@ -327,3 +327,7 @@ fieldset { min-width: 0; }
 }
 
 .reaction { border-inline-start: 2px solid var(--glass-edge); padding-inline-start: .75rem; }
+
+.file-button { cursor: pointer; }
+.file-button:focus-within { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+.meal-preview { display: block; max-width: 100%; max-height: 16rem; border-radius: 1rem; }

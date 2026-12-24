@@ -30,7 +30,7 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
       { ...water, volumeMl: 0 },
       { ...water, at: new Date(time + 1).toISOString() },
       { kind: 'weight', value: -1, at, notes: null },
-      { kind: 'meal', type: null, description: '', portion: null, at, notes: null },
+      { kind: 'meal', type: null, description: '', portion: null, kcalMin: null, kcalMax: null, at, notes: null },
       {
         kind: 'mood', hunger: null, anxiety: null, emotion: null, context: null, foods: null,
         triggers: [], strategy: null, outcome: null, at, notes: null,
@@ -44,7 +44,7 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
     expect(hydrationTotals(beverages, localDay(at))).toMatchObject({ water: 500, total: 650 })
     await store.remove({ id: row.id, revision: 2 })
     expect((await store.read()).entries).toHaveLength(2)
-    await store.save({ kind: 'meal', type: null, description: 'Sopa', portion: null, at, notes: null }, null)
+    await store.save({ kind: 'meal', type: null, description: 'Sopa', portion: null, kcalMin: null, kcalMax: null, at, notes: null }, null)
     expect((await store.read()).entries.find(entry => entry.kind === 'meal')).toMatchObject({ description: 'Sopa', type: null })
 
     const soup = (await store.read()).entries.find(entry => entry.kind === 'meal')!
@@ -113,4 +113,13 @@ it('lee las observaciones guardadas antes de vincularlas a comidas', () => {
     durationMinutes: null, bristol: null, notes: null, at, revision: 1, createdAt: at, updatedAt: at,
   }
   expect(journalEntrySchema.parse(stored)).toMatchObject({ mealId: null })
+})
+
+it('lee las comidas guardadas antes de tener calorías y rechaza un rango invertido', () => {
+  const stored = {
+    id: '00000000-0000-4000-8000-000000000002', kind: 'meal', type: null, description: 'Sopa', portion: null,
+    notes: null, at, revision: 1, createdAt: at, updatedAt: at,
+  }
+  expect(journalEntrySchema.parse(stored)).toMatchObject({ kcalMin: null, kcalMax: null })
+  expect(journalEntrySchema.safeParse({ ...stored, kcalMin: 300, kcalMax: 100 }).success).toBe(false)
 })

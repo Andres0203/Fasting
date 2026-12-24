@@ -185,3 +185,65 @@ test('comidas: registro sin conexión, borrador, búsqueda por día y borrado', 
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('cámara: configura, estima sobre un borrador editable y muestra errores', async ({ page }) => {
+  const sent: { authorization: string | null; body: { image: string; detail: string } }[] = []
+  let failure = false
+  await page.route('https://ai.example.test/analyze', async route => {
+    const request = route.request()
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    sent.push({ authorization: await request.headerValue('authorization'), body: request.postDataJSON() })
+    if (failure) return route.fulfill({ status: 429, headers, json: { error: 'budget' } })
+    return route.fulfill({ headers, json: {
+      items: [
+        { name: 'Arepa', portion: '1 unidad', kcalMin: 150, kcalMax: 220 },
+        { name: 'Huevo frito', portion: '1 unidad', kcalMin: 90, kcalMax: 130 },
+      ],
+      assumptions: 'Aceite no visible.', confidence: 'medium',
+    } })
+  })
+  await page.goto('/comidas')
+  const card = page.getByRole('region', { name: 'Comidas de hoy' })
+  await card.getByText('Activar la cámara').click()
+  await card.getByLabel('Dirección del servidor').fill('http://inseguro.test')
+  await card.getByLabel('Código de acceso').fill('codigo-de-prueba-largo')
+  await card.getByRole('button', { name: 'Guardar configuración' }).click()
+  await expect(card.getByRole('alert')).toContainText('https')
+  await card.getByLabel('Dirección del servidor').fill('https://ai.example.test/')
+  await card.getByRole('button', { name: 'Guardar configuración' }).click()
+
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2000
+    canvas.height = 1000
+    canvas.getContext('2d')!.fillRect(0, 0, 900, 900)
+    return canvas.toDataURL('image/png').split(',')[1]
+  })
+  const choose = () => card.locator('input[type="file"]').setInputFiles({ name: 'plato.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') })
+  await choose()
+  const analysis = card.getByRole('region', { name: 'Análisis de la foto' })
+  await expect(analysis).toContainText('se envían a OpenAI')
+  expect(sent).toHaveLength(0)
+  await analysis.getByLabel('Detalles que no se ven (opcional)').fill('poco aceite')
+  await analysis.getByRole('button', { name: 'Analizar' }).click()
+  await expect(analysis).toContainText('150–220 kcal')
+  expect(sent[0].authorization).toBe('Bearer codigo-de-prueba-largo')
+  expect(sent[0].body.detail).toBe('poco aceite')
+  expect(sent[0].body.image).toMatch(/^data:image\/jpeg;base64,/)
+  await expect(card.getByRole('listitem').filter({ hasText: 'Porción:' })).toHaveCount(0)
+
+  await analysis.getByRole('button', { name: 'Usar en el registro' }).click()
+  await expect(card.getByLabel('Qué comiste')).toHaveValue('Arepa, Huevo frito')
+  await expect(card.getByLabel('Calorías máximas estimadas (opcional)')).toHaveValue('350')
+  await card.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(card.getByRole('listitem')).toContainText('240–350 kcal aprox.')
+
+  failure = true
+  await choose()
+  await analysis.getByRole('button', { name: 'Analizar' }).click()
+  await expect(card.getByRole('alert')).toContainText('tope de gasto')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})

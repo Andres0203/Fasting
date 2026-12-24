@@ -4,15 +4,22 @@ import type { EntryOf } from '../data/schemas/journal'
 import { localDay } from '../domain/journal/summary'
 import { EntryList, Section } from './EntryList'
 import { digestionForm, digestionSummary, mealForm, mealLabels } from './forms'
+import { MealPhoto } from './MealPhoto'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal, type Journal } from './useJournal'
 
-function summarize(row: EntryOf<'meal'>) {
+const energy = (row: EntryOf<'meal'>) => {
+  const values = [row.kcalMin, row.kcalMax].filter(value => value !== null)
+  return values.length === 0 ? null : `${[...new Set(values)].join('–')} kcal aprox.`
+}
+
+function summarize(row: EntryOf<'meal'>, showCalories: boolean) {
   return (
     <>
       {row.type && <p className="font-medium">{mealLabels[row.type]}</p>}
       <p>{row.description}</p>
       {row.portion && <p>Porción: {row.portion}</p>}
+      {showCalories && energy(row) && <p>{energy(row)}</p>}
     </>
   )
 }
@@ -27,9 +34,13 @@ function Reaction({ meal, journal }: { meal: EntryOf<'meal'>; journal: Journal }
   )
 }
 
+// Hidden figures are still kept when a record is edited; only their fields disappear.
+const mealFormWithoutEnergy = { ...mealForm, fields: mealForm.fields.filter(field => !field.name.startsWith('kcal')) }
+
 export default function MealsRoute({ applyAppearance }: { applyAppearance: ApplyAppearance }) {
   const journal = useJournal()
-  useDisplay(applyAppearance)
+  // Figures stay hidden until the profile says otherwise.
+  const showCalories = useDisplay(applyAppearance)?.visible('calories') ?? false
   const [day, setDay] = useState('')
   const today = localDay(new Date().toISOString())
   const data = journal.data
@@ -45,7 +56,9 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
           <GlassCard className="space-y-4" aria-labelledby="meals-heading">
             <h2 id="meals-heading">Comidas de hoy</h2>
             <p className="text-muted">Anotar cómo te cayó una comida no significa que ella lo causara.</p>
-            <EntryList form={mealForm} journal={journal} rows={on(today)} summarize={summarize}
+            <MealPhoto journal={journal} showCalories={showCalories} />
+            <EntryList form={showCalories ? mealForm : mealFormWithoutEnergy} journal={journal} rows={on(today)}
+              summarize={row => summarize(row, showCalories)}
               extra={row => <Reaction meal={row} journal={journal} />}
               addLabel="Registrar comida" empty="Sin comidas registradas hoy. No hace falta pesar nada.">
               {list => (

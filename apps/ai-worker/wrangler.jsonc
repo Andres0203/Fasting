@@ -1,0 +1,19 @@
+{
+  "name": "ritmo-ai",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  // No request logs: bodies carry photos.
+  "observability": { "enabled": false },
+  "vars": {
+    "ALLOWED_ORIGIN": "https://andres0203.github.io",
+    "OPENAI_BASE_URL": "https://api.openai.com",
+    "OPENAI_MODEL": "gpt-6.2-sol",
+    // Published standard prices per million tokens, checked 2026-12-24. Update with the model.
+    "PRICE_INPUT_PER_MTOK": "2",
+    "PRICE_OUTPUT_PER_MTOK": "10",
+    "RESERVE_USD": "0.05",
+    "MONTHLY_BUDGET_USD": "10"
+  },
+  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
+}
