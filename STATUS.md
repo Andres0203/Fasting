@@ -102,3 +102,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Aprendizaje personal B01–B02 — integrado (PR #35)
 [Registro](docs/tasks/4.0-aprendizaje.md). Servidor publicado de nuevo. B03 (patrones) es lo siguiente.
+
+## Rutinas de alimentación B03 — integrado (PR #36)
+[Registro](docs/tasks/4.1-rutinas.md). Sin cambios en el servidor. Pendientes B04–B06.

@@ -563,3 +563,33 @@ test('aprendizaje: valorar, confirmar, ver lo que se envía y apagarlo', async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   }
 })
+
+test('rutinas: avisan cuánto falta y aparecen con datos suficientes', async ({ page }) => {
+  await page.goto('/progreso')
+  const card = page.getByRole('region', { name: 'Tus rutinas' })
+  await card.getByText(/^Esperando datos/).click()
+  await expect(card.getByRole('list', { name: 'Esperando datos' })).toContainText('Faltan datos: llevas 0 de 7 días con comidas.')
+  // Twelve invented days of meals, written where the diary keeps them.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('ritmo-preview-journal')
+    open.onerror = () => fail(open.error)
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('entries', 'readwrite')
+      for (let ago = 1; ago <= 12; ago++) {
+        const day = new Date()
+        day.setDate(day.getDate() - ago)
+        day.setHours(13, 0, 0, 0)
+        const at = day.toISOString()
+        transaction.objectStore('entries').put({ id: crypto.randomUUID(), revision: 1, createdAt: at, updatedAt: at, at, notes: null,
+          kind: 'meal', type: 'lunch', description: 'Arroz', portion: null, kcalMin: null, kcalMax: null, items: [] })
+      }
+      transaction.oncomplete = () => { open.result.close(); done() }
+    }
+  }))
+  await page.reload()
+  await card.getByText('Horarios de comida').click()
+  await expect(card.getByRole('list', { name: 'Horarios de comida' })).toContainText('Primera comida hacia las 13:00')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
