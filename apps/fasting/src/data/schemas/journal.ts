@@ -8,6 +8,10 @@ export const beverageTypes = ['water', 'sparkling', 'soda_sugar', 'soda_zero', '
 export const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export const measureTypes = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const
 export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'coffee', 'alcohol', 'other'] as const
+export const triggerLabels: Record<typeof triggerTypes[number], string> = {
+  stress: 'Estrés', fatigue: 'Fatiga', boredom: 'Aburrimiento', restriction: 'Restricción',
+  coffee: 'Café', alcohol: 'Alcohol', other: 'Otro',
+}
 // 'none' records that a meal sat well, so days without trouble are not confused with missing data.
 export const symptomTypes = ['none', 'bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
 

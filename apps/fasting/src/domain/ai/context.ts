@@ -7,6 +7,7 @@ import type { RecipeMemory, RecipesRequest } from '../../data/schemas/recipes'
 import { plain } from '../journal/known-meals'
 import { patternDays } from '../journal/patterns'
 import { culinaryMemory, type CulinaryMemory } from '../learning/culinary'
+import { effectiveTastes } from '../learning/restrictions'
 
 /**
  * Everything that leaves the device for the AI is built here, from this installation's records only.
@@ -42,7 +43,7 @@ export function recipeMemory(memory: CulinaryMemory, meal: Meal): RecipeMemory |
 
 export function recipesContext(records: readonly KitchenRecord[], entries: readonly JournalEntry[], meal: Meal,
   extras: boolean, today: string): RecipesRequest {
-  const tastes = records.find(row => row.kind === 'tastes')
+  const tastes = effectiveTastes(records)
   const memory = recipeMemory(culinaryMemory(entries, records, today), meal)
   return {
     meal, extras,

@@ -1,6 +1,7 @@
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import { EntryList } from './EntryList'
 import { digestionForm, digestionSummary, moodForm, sleepForm, triggerLabels } from './forms'
+import { Observed } from './Observed'
 import { minutesLabel } from '../domain/journal/summary'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
@@ -52,6 +53,7 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
                 ? [minutesLabel((Date.parse(row.at) - Date.parse(row.bedAt)) / 60_000), row.quality && `calidad ${row.quality}/5`].filter(Boolean).join(' · ')
                 : 'Sueño registrado'}</p>} />
           </GlassCard>
+          <Observed entries={data.entries} />
         </>
       ) : !journal.error && <GlassCard><p>Abriendo tus registros…</p></GlassCard>}
     </>

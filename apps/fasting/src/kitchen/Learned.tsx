@@ -7,7 +7,7 @@ import { mealLabels } from '../journal/forms'
 import type { Kitchen } from './useKitchen'
 
 const saidAs: Record<Subject, string> = {
-  like: 'Te gusta', dislike: 'No te gusta', frequent: 'Ingrediente', dish: 'Plato', recipe: 'Receta',
+  like: 'Te gusta', dislike: 'No te gusta', frequent: 'Ingrediente', dish: 'Plato', recipe: 'Receta', avoid: 'Evitar en recetas',
 }
 
 /** What was observed, why, and the person's say over it. */

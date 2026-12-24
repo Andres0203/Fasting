@@ -593,3 +593,38 @@ test('rutinas: avisan cuánto falta y aparecen con datos suficientes', async ({ 
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('digestión: dice cuánto falta, muestra coincidencias y deja decidir', async ({ page }) => {
+  await page.goto('/bienestar')
+  const card = page.getByRole('region', { name: 'Lo que se observa' })
+  await expect(card).toContainText('llevas 0 de 10 comidas evaluadas')
+  // Invented history: discomfort after the days with onion, none on the others.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('ritmo-preview-journal')
+    open.onerror = () => fail(open.error)
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('entries', 'readwrite')
+      for (let ago = 1; ago <= 12; ago++) {
+        const at = (hour: number) => { const day = new Date(); day.setDate(day.getDate() - ago); day.setHours(hour, 0, 0, 0); return day.toISOString() }
+        const base = (instant: string) => ({ id: crypto.randomUUID(), revision: 1, createdAt: instant, updatedAt: instant, at: instant, notes: null })
+        const name = ago <= 5 ? 'Cebolla' : 'Arroz'
+        transaction.objectStore('entries').put({ ...base(at(13)), kind: 'meal', type: 'lunch', description: name, portion: null,
+          kcalMin: null, kcalMax: null, items: [{ name, portion: '', kcalMin: 1, kcalMax: 2 }] })
+        transaction.objectStore('entries').put({ ...base(at(15)), kind: 'digestion', symptoms: [ago <= 5 ? 'bloating' : 'none'],
+          intensity: null, durationMinutes: null, bristol: null, mealId: null })
+      }
+      transaction.oncomplete = () => { open.result.close(); done() }
+    }
+  }))
+  await page.reload()
+  const found = card.getByRole('list', { name: 'Coincidencias' })
+  await expect(found).toContainText('Molestias en 5 de 5 días evaluados en que lo comiste; sin él, en 0 de 7.')
+  await found.getByRole('button', { name: 'Evitar en recetas' }).click()
+  await expect(card).toContainText('Evitas en recetas: Cebolla.')
+  await expect(found).toHaveCount(0)
+  await page.reload()
+  await expect(card).toContainText('Evitas en recetas: Cebolla.')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})

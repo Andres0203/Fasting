@@ -11,7 +11,7 @@ export const learningId = '7c0e2a51-5d4b-4c58-9d55-2f6a1f0b9a02'
 export const ratings = ['liked', 'changes', 'disliked'] as const
 export const satieties = ['hungry', 'right', 'full'] as const
 /** What a verdict is about: an inferred taste, an observed habit or a proposed recipe. */
-export const subjects = ['like', 'dislike', 'frequent', 'dish', 'recipe'] as const
+export const subjects = ['like', 'dislike', 'frequent', 'dish', 'recipe', 'avoid'] as const
 
 const name = z.string().trim().min(1).max(80)
 const quantity = z.string().max(40)
