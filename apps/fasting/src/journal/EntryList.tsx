@@ -200,7 +200,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
       {!group && rows.length > count && <SecondaryButton onClick={() => setCount(count + 10)}>Ver más</SecondaryButton>}
       {children?.(renderRows)}
       {deleting && <ConfirmDialog title="¿Borrar este registro?"
-        detail={`Se eliminará el registro del ${formatInstant(deleting.at)}. No se puede recuperar.`}
+        detail={`Registro del ${formatInstant(deleting.at)} · No se podrá recuperar.`}
         keepLabel="Conservar" confirmLabel="Sí, borrar" keep={() => setDeleting(null)} confirm={() => {
           const row = deleting
           setDeleting(null)

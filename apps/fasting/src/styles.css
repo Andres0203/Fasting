@@ -97,12 +97,13 @@
   display: grid;
   place-items: center;
   width: 100%;
+  height: 3rem;
   container-type: inline-size;
 }
 
 .brand span { grid-area: 1 / 1; white-space: nowrap; }
-.brand span:first-child { font-size: 2rem; letter-spacing: .22em; opacity: .16; }
-.brand span:last-child { font: 400 2.75rem / 1.1 Sacramento, cursive; }
+.brand span:first-child { font-size: min(2.75rem, 18cqw); letter-spacing: .22em; opacity: .16; }
+.brand span:last-child { font: 400 min(3.875rem, 34cqw) / 3rem Sacramento, cursive; }
 
 @container (max-width: 9rem) {
   .brand span:first-child { display: none; }
@@ -159,6 +160,10 @@ h2 { font-size: 1.375rem; font-weight: 500; line-height: 1.25; }
   outline-offset: 2px;
 }
 
+/* The page container only takes focus to move the reading position (skip link, or iOS after the
+   focused control disappears). Outlining it frames the whole screen. */
+main:focus { outline: none; }
+
 html { scroll-padding-block-end: 8rem; }
 
 .skip-link {
@@ -212,6 +217,21 @@ html { scroll-padding-block-end: 8rem; }
 }
 
 .profile-field select { appearance: auto; }
+
+/* iOS gives date and time controls their own minimum width and ignores width: 100%, so they stick
+   out of the card. Dropping the native appearance makes them behave like the other fields. */
+input[type="date"], input[type="time"], input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+input::-webkit-date-and-time-value { margin: 0; text-align: start; min-height: 1.5em; }
+fieldset { min-width: 0; }
 
 .profile-options {
   display: grid;
