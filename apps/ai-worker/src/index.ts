@@ -2,6 +2,7 @@
 // It stores only the month's spend: never photos, descriptions or results.
 import { analysisRequestSchema, estimateRequestSchema, mealAnalysisSchema } from '../../fasting/src/data/schemas/meal-analysis'
 import { recipesRequestSchema, recipesSchema } from '../../fasting/src/data/schemas/recipes'
+import { Reminders } from './reminders'
 import { patternsRequestSchema, patternsSchema } from '../../fasting/src/data/schemas/patterns'
 
 type Storage = { get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void> }
@@ -18,7 +19,10 @@ export type Env = {
   PRICE_OUTPUT_PER_MTOK: string
   RESERVE_USD: string
   BUDGET: { idFromName(name: string): unknown; get(id: unknown): Stub }
+  REMINDERS?: { idFromName(name: string): unknown; get(id: unknown): Stub }
 }
+
+export { Reminders }
 
 /** One object for the whole app, so concurrent requests cannot overspend. */
 export class Budget {
@@ -168,8 +172,10 @@ const worker = {
     const reply = (status: number, body: unknown) => Response.json(body, { status, headers })
     const fail = (status: number, error: string) => reply(status, { error })
 
-    const route = routes[new URL(request.url).pathname]
-    if (!route) return fail(404, 'not_found')
+    const path = new URL(request.url).pathname
+    const route = routes[path]
+    const reminder = ['/push/key', '/push/sync', '/push/off', '/push/test'].includes(path) && env.REMINDERS
+    if (!route && !reminder) return fail(404, 'not_found')
     if (origin !== env.ALLOWED_ORIGIN) return fail(403, 'origin')
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: {
@@ -181,6 +187,13 @@ const worker = {
     const code = request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? ''
     // A missing or short configured code must never open the service.
     if (!env.ACCESS_CODE || env.ACCESS_CODE.length < 16 || !await sameCode(code, env.ACCESS_CODE)) return fail(401, 'code')
+    if (reminder) {
+      const raw = await request.text().catch(() => '')
+      if (raw.length > 4000) return fail(413, 'too_large')
+      const answer = await reminder.get(reminder.idFromName('global'))
+        .fetch(`https://reminders${path}`, { method: 'POST', body: raw || '{}' })
+      return reply(answer.status, await answer.json())
+    }
     if (Number(request.headers.get('Content-Length') ?? 0) > route.maxBytes) return fail(413, 'too_large')
 
     const raw = await request.text().catch(() => '')

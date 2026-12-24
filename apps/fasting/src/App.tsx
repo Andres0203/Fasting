@@ -25,6 +25,7 @@ const ProgressRoute = lazy(() => import('./journal/ProgressRoute'))
 const WellbeingRoute = lazy(() => import('./journal/WellbeingRoute'))
 const MealsRoute = lazy(() => import('./journal/MealsRoute'))
 const BackupCard = lazy(() => import('./profile/BackupCard'))
+const RemindersCard = lazy(() => import('./profile/RemindersCard'))
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -177,7 +178,7 @@ export function App() {
         ) : profilePath ? (
           <Suspense fallback={<p role="status">Cargando perfil…</p>}>
             <ProfileRoute path={profilePath} register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
-            {profilePath === profilePaths.home && <BackupCard />}
+            {profilePath === profilePaths.home && <><RemindersCard /><BackupCard /></>}
           </Suspense>
         ) : path === shellDestinations[0] ? (
           <Suspense fallback={<p role="status">Cargando Hoy…</p>}>

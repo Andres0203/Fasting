@@ -14,6 +14,12 @@
     "RESERVE_USD": "0.05",
     "MONTHLY_BUDGET_USD": "10"
   },
-  "durable_objects": { "bindings": [{ "name": "BUDGET", "class_name": "Budget" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Budget"] }]
+  "durable_objects": { "bindings": [
+    { "name": "BUDGET", "class_name": "Budget" },
+    { "name": "REMINDERS", "class_name": "Reminders" }
+  ] },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Budget"] },
+    { "tag": "v2", "new_sqlite_classes": ["Reminders"] }
+  ]
 }

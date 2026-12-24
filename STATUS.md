@@ -93,3 +93,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Recetas con IA — integradas (PR #32)
 [Registro](docs/tasks/3.1-recetas-ia.md). El servidor debe publicarse de nuevo.
+
+## Recordatorios — en revisión
+[Registro](docs/tasks/3.2-recordatorios.md). Entrega en iPhone sin comprobar.

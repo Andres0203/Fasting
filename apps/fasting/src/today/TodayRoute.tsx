@@ -11,6 +11,7 @@ import { clockLabel, fastingProgress, fromLocalInput, spanLabel, timesProblem, t
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
 import { ConfirmDialog } from '../journal/EntryList'
+import { syncReminders } from '../domain/reminders/sync'
 import { localDay } from '../domain/journal/summary'
 import { DaySummary } from './DaySummary'
 import { profilePaths } from '../shell-paths'
@@ -452,6 +453,13 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
       }
     },
   }
+  // The goal time changes with starting, finishing or correcting a fast.
+  const goalKey = state ? `${state.active?.startedAt} ${state.active?.targetMinutes}` : ''
+  useEffect(() => {
+    // Offline or unreachable: it is sent again the next time.
+    if (goalKey) void syncReminders().catch(() => undefined)
+  }, [goalKey])
+
   const resumable = state && !state.active && state.history[0]?.id === finished ? state.history[0] : null
 
   const ready = state !== null && preference !== undefined
