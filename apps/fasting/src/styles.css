@@ -325,3 +325,5 @@ fieldset { min-width: 0; }
   .water-glass .wave, .water-glass .drop { animation: none !important; }
   .water-glass .level { transition: none; }
 }
+
+.reaction { border-inline-start: 2px solid var(--glass-edge); padding-inline-start: .75rem; }

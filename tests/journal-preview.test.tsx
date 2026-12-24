@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { EntryOf, JournalInput } from '../apps/fasting/src/data/schemas/journal'
+import { journalEntrySchema, type EntryOf, type JournalInput } from '../apps/fasting/src/data/schemas/journal'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
 import { hydrationTotals, lastHourMl, localDay, recommendedGoalMl, weightSummary } from '../apps/fasting/src/domain/journal/summary'
 
@@ -35,7 +35,8 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
         kind: 'mood', hunger: null, anxiety: null, emotion: null, context: null, foods: null,
         triggers: [], strategy: null, outcome: null, at, notes: null,
       },
-      { kind: 'digestion', symptoms: [], intensity: 3, durationMinutes: null, bristol: null, at, notes: null },
+      { kind: 'digestion', symptoms: [], intensity: 3, durationMinutes: null, bristol: null, mealId: null, at, notes: null },
+      { kind: 'digestion', symptoms: ['none', 'gas'], intensity: null, durationMinutes: null, bristol: null, mealId: null, at, notes: null },
     ]
     for (const input of invalid) await expect(store.save(input, null)).rejects.toMatchObject({ code: 'VALIDATION_ERROR' })
 
@@ -45,6 +46,16 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
     expect((await store.read()).entries).toHaveLength(2)
     await store.save({ kind: 'meal', type: null, description: 'Sopa', portion: null, at, notes: null }, null)
     expect((await store.read()).entries.find(entry => entry.kind === 'meal')).toMatchObject({ description: 'Sopa', type: null })
+
+    const soup = (await store.read()).entries.find(entry => entry.kind === 'meal')!
+    await store.save({
+      kind: 'digestion', symptoms: ['diarrhea'], intensity: 5, durationMinutes: null, bristol: 6,
+      mealId: soup.id, at, notes: null,
+    }, null)
+    await store.remove({ id: soup.id, revision: 1 })
+    const reaction = (await store.read()).entries.find(entry => entry.kind === 'digestion')!
+    expect(reaction).toMatchObject({ mealId: null, symptoms: ['diarrhea'] })
+    await store.remove({ id: reaction.id, revision: 1 })
 
     expect((await store.read()).hydrationGoalMl).toBeUndefined()
     await store.setHydrationGoal(2000)
@@ -94,4 +105,12 @@ it('resume el peso sin mezclar registros antiguos en el promedio reciente', () =
   const row = (day: number, value: number) => ({ at: `2030-01-${String(day).padStart(2, '0')}T12:00:00.000Z`, value }) as EntryOf<'weight'>
   expect(weightSummary([])).toBeNull()
   expect(weightSummary([row(20, 80), row(18, 82), row(1, 90)])).toEqual({ latest: 80, average: 81, count: 2, change: -10 })
+})
+
+it('lee las observaciones guardadas antes de vincularlas a comidas', () => {
+  const stored = {
+    id: '00000000-0000-4000-8000-000000000001', kind: 'digestion', symptoms: ['gas'], intensity: null,
+    durationMinutes: null, bristol: null, notes: null, at, revision: 1, createdAt: at, updatedAt: at,
+  }
+  expect(journalEntrySchema.parse(stored)).toMatchObject({ mealId: null })
 })

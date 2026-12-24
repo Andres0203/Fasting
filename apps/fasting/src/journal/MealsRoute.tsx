@@ -3,9 +3,9 @@ import { GlassCard } from '../../../../packages/shared-ui/components'
 import type { EntryOf } from '../data/schemas/journal'
 import { localDay } from '../domain/journal/summary'
 import { EntryList, Section } from './EntryList'
-import { mealForm, mealLabels } from './forms'
+import { digestionForm, digestionSummary, mealForm, mealLabels } from './forms'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
-import { useJournal } from './useJournal'
+import { useJournal, type Journal } from './useJournal'
 
 function summarize(row: EntryOf<'meal'>) {
   return (
@@ -14,6 +14,16 @@ function summarize(row: EntryOf<'meal'>) {
       <p>{row.description}</p>
       {row.portion && <p>Porción: {row.portion}</p>}
     </>
+  )
+}
+
+function Reaction({ meal, journal }: { meal: EntryOf<'meal'>; journal: Journal }) {
+  const rows = journal.data!.entries.filter(row => row.kind === 'digestion').filter(row => row.mealId === meal.id)
+  return (
+    <section className="reaction space-y-2" aria-label={`Cómo te cayó: ${meal.description}`}>
+      <EntryList form={digestionForm} journal={journal} rows={rows} scope={{ mealId: meal.id }}
+        summarize={digestionSummary} addLabel="¿Cómo te cayó?" empty="" />
+    </section>
   )
 }
 
@@ -34,7 +44,9 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
         return (
           <GlassCard className="space-y-4" aria-labelledby="meals-heading">
             <h2 id="meals-heading">Comidas de hoy</h2>
+            <p className="text-muted">Anotar cómo te cayó una comida no significa que ella lo causara.</p>
             <EntryList form={mealForm} journal={journal} rows={on(today)} summarize={summarize}
+              extra={row => <Reaction meal={row} journal={journal} />}
               addLabel="Registrar comida" empty="Sin comidas registradas hoy. No hace falta pesar nada.">
               {list => (
                 <Section title="Buscar un día">{() => (
