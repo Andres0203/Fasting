@@ -237,6 +237,8 @@ html { scroll-padding-block-end: 8rem; }
 }
 
 .fast-ring > * { grid-area: 1 / 1; }
+/* The rotated ring is painted as a positioned layer; keep the digits above it. */
+.fast-ring > div { position: relative; }
 .fast-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .fast-ring circle { fill: none; stroke: var(--ambient-mineral); stroke-width: 5; }
 .fast-ring circle + circle { stroke: var(--text-primary); }

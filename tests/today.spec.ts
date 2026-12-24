@@ -10,6 +10,8 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await context.clock.install({ time: start })
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Iniciar ayuno' })).toBeDisabled()
+  await expect(page.getByRole('timer')).toHaveText('00:00:00')
+  await expect(page.getByRole('button', { name: 'Iniciar ayuno' })).toBeInViewport({ ratio: 1 })
   await page.getByRole('combobox', { name: 'Duración orientativa' }).selectOption('840')
   await page.getByRole('button', { name: 'Iniciar ayuno' }).click()
   await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
@@ -111,6 +113,7 @@ test('reutiliza el perfil, permite cancelar y respeta el ayuno desactivado', asy
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Ayuno desactivado' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Iniciar ayuno' })).toHaveCount(0)
+  await expect(page.getByRole('timer')).toHaveText('00:00:00')
 })
 
 test('reflow a 320px con texto al 200% y cronómetro de ancho estable', async ({ page }) => {

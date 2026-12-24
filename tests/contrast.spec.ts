@@ -97,6 +97,8 @@ for (const theme of ['light', 'dark'] as const) {
       for (const width of [320, 375, 390, 430]) {
         await page.setViewportSize({ width, height: 740 })
         for (const path of ['/', '/demo']) {
+          // Text is measured without scrolling, and Hoy with its dial is taller than the phone viewport.
+          await page.setViewportSize({ width, height: path === '/' ? 1200 : 740 })
           await page.goto(path)
           // Hoy reads local data first; measure the settled content, not the loading text.
           if (path === '/') await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
