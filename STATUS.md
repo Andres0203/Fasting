@@ -109,5 +109,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Digestión y hambre B04 — integrado (PR #37)
 [Registro](docs/tasks/4.2-digestion-hambre.md). Sin cambios en el servidor. Pendientes B05–B06.
 
-## Menú de restaurante — en revisión
-[Registro](docs/tasks/5.0-menu.md). Requiere publicar el servidor.
+## Menú de restaurante — integrado (PR #38)
+[Registro](docs/tasks/5.0-menu.md). Servidor publicado.
