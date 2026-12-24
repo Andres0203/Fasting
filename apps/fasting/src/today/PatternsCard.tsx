@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import { patternsSchema, type Patterns, type PatternsRequest } from '../data/schemas/patterns'
 import { analyzePatterns, loadCamera } from '../journal/meal-camera'
+import { latestAnswer } from '../journal/latest-answer'
 import { dayLabel } from '../journal/PeriodTabs'
 
 // Kept on this device so a paid result is not lost on leaving the screen.
 const key = 'ritmo-patterns'
 const minimumDays = 3
+const ask = latestAnswer()
 
 function loadLast(): { on: string; result: Patterns } | null {
   try {
@@ -35,11 +37,14 @@ export function PatternsCard({ days, today }: { days: () => PatternsRequest['day
     }
     setWorking(true)
     setProblem('')
+    const isLatest = ask()
     try {
       const next = { on: today, result: await analyzePatterns(config!, request) }
-      setLast(next)
-      setAsking(false)
-      localStorage.setItem(key, JSON.stringify(next))
+      if (isLatest()) {
+        setLast(next)
+        setAsking(false)
+        localStorage.setItem(key, JSON.stringify(next))
+      }
     } catch (error) {
       setProblem((error as Error).message)
     }

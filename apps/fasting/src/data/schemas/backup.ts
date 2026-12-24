@@ -5,7 +5,7 @@ import { goalSchema, profileSchema } from './health'
 import { appearancePreferenceSchema, metricVisibilitySchema, preferencesSchema } from './preferences'
 import { journalEntrySchema } from './journal'
 import { kitchenRecordSchema } from './kitchen'
-import { utcInstantSchema } from './primitives'
+import { utcInstantSchema, uuidSchema } from './primitives'
 
 const profileData = z.strictObject({
   profile: profileSchema.nullable(),
@@ -23,6 +23,8 @@ export const backupSchema = z.strictObject({
   app: z.literal('ritmo'),
   format: z.literal(1),
   exportedAt: utcInstantSchema,
+  /** Random id of the installation that made the copy. Absent in older copies. Never sent anywhere. */
+  owner: uuidSchema.optional(),
   fasting: z.array(fastSessionSchema),
   journal: z.array(journalEntrySchema),
   /** Absent: never chosen. null: the goal was turned off. */

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { Backup, RestoreCount } from '../data/schemas/backup'
-import { BackupError, createBackup, readBackup, restoreBackup } from '../domain/backup/backup'
+import { BackupError, createBackup, mixingRisk, readBackup, restoreBackup } from '../domain/backup/backup'
 import { lastBackupKey } from '../domain/backup/reminder'
 import { Section } from '../journal/EntryList'
 
@@ -68,7 +68,8 @@ function Export() {
 function Restore() {
   const [text, setText] = useState('')
   const [password, setPassword] = useState('')
-  const [review, setReview] = useState<{ backup: Backup; plan: Plan } | null>(null)
+  const [review, setReview] = useState<{ backup: Backup; plan: Plan; risk: Awaited<ReturnType<typeof mixingRisk>> } | null>(null)
+  const [mine, setMine] = useState(false)
   const [replace, setReplace] = useState(false)
   const [done, setDone] = useState('')
   const [problem, setProblem] = useState('')
@@ -85,7 +86,8 @@ function Restore() {
 
   const open = (content: string) => run(async () => {
     const backup = await readBackup(content, password)
-    setReview({ backup, plan: await restoreBackup(backup, false, false) })
+    setMine(false)
+    setReview({ backup, plan: await restoreBackup(backup, false, false), risk: await mixingRisk(backup) })
   })
 
   function pick(file: File | undefined) {
@@ -124,9 +126,21 @@ function Restore() {
               Reemplazar los distintos con los de la copia
             </label>
           )}
+          {review.risk && (
+            <>
+              <p className="caution" role="alert">
+                {review.risk === 'other' ? 'Esta copia viene de otra instalación de Ritmo.' : 'Esta copia no dice de qué instalación viene.'}
+                {' '}Restaurarla mezcla sus registros, gustos y alergias con los de este teléfono, y eso no se puede deshacer.
+              </p>
+              <label className="choice">
+                <input type="checkbox" checked={mine} onChange={event => setMine(event.target.checked)} />
+                Son registros míos: quiero mezclarlos
+              </label>
+            </>
+          )}
           <p className="text-muted">Restaurar no borra nada. Lo que hayas borrado después de la copia volverá a aparecer.</p>
           <div className="flex flex-wrap gap-2">
-            <PrimaryButton disabled={working} onClick={() => void run(async () => {
+            <PrimaryButton disabled={working || (!!review.risk && !mine)} onClick={() => void run(async () => {
               const result = await restoreBackup(review.backup, replace, true)
               setDone(`Restaurado: ${sum(result, 'added')} nuevos y ${sum(result, 'replaced')} reemplazados.`)
               setReview(null)

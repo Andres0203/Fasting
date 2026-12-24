@@ -3,6 +3,7 @@ import { openFastingPreview } from '../fasting/preview'
 import { openJournalPreview } from '../journal/preview'
 import { openKitchenPreview } from '../kitchen/preview'
 import { openProfilePreview } from '../profile/preview'
+import { ensureOwnerId, ownerId, setOwnerId } from './owner'
 import { emptyCount } from './records'
 
 export class BackupError extends Error {
@@ -50,7 +51,7 @@ export async function createBackup(password: string, now: () => number = Date.no
   try {
     const [fasts, records] = [await fasting.read(), await journal.read()]
     backup = backupSchema.parse({
-      app: 'ritmo', format: 1, exportedAt: new Date(now()).toISOString(),
+      app: 'ritmo', format: 1, exportedAt: new Date(now()).toISOString(), owner: ensureOwnerId(),
       fasting: [...(fasts.active ? [fasts.active] : []), ...fasts.history],
       journal: records.entries,
       profile: await profile.exportData(),
@@ -96,19 +97,50 @@ export async function readBackup(text: string, password: string): Promise<Backup
   return backup.data
 }
 
+type Stores = Awaited<ReturnType<typeof stores>>
+
+/** Whether anything was recorded here; visiting the profile screen alone does not count. */
+async function hasRecords({ fasting, journal, profile, kitchen }: Stores) {
+  const [fasts, records, person] = [await fasting.read(), await journal.read(), await profile.exportData()]
+  const { displayName, birthDate, ageYears, heightCm, activityLevel, sexForCalculations } = person.profile ?? {}
+  return !!fasts.active || fasts.history.length > 0 || records.entries.length > 0 || (await kitchen.read()).length > 0
+    || !!(person.goal || person.fasting)
+    || [displayName, birthDate, ageYears, heightCm, activityLevel, sexForCalculations].some(value => value != null)
+}
+
+/**
+ * Whether restoring would mix the copy with records that may be another person's: there are
+ * records here and the copy is not marked as made by this installation.
+ */
+export async function mixingRisk(backup: Backup): Promise<'other' | 'unknown' | null> {
+  const opened = await stores()
+  try {
+    if (!await hasRecords(opened)) return null
+    if (!backup.owner) return 'unknown'
+    return backup.owner === ownerId() ? null : 'other'
+  } finally {
+    opened.close()
+  }
+}
+
 /**
  * With `write` false only counts what would happen. Profile, fasts and the other records live in
  * separate databases, so a restore is not atomic across them; repeating it is harmless.
  */
 export async function restoreBackup(backup: Backup, replace: boolean, write: boolean) {
-  const { fasting, journal, profile, kitchen, close } = await stores()
+  const opened = await stores()
+  const { fasting, journal, profile, kitchen, close } = opened
   try {
-    return {
+    // An empty installation that receives a copy is the same person moving to it.
+    const adopt = write && backup.owner && !await hasRecords(opened) ? backup.owner : null
+    const result = {
       kitchen: await kitchen.restore(backup.kitchen ?? [], replace, write),
       profile: backup.profile ? await profile.restore(backup.profile, replace, write) : emptyCount(),
       fasting: await fasting.restore(backup.fasting, replace, write),
       journal: await journal.restore(backup.journal, backup.hydrationGoalMl, replace, write),
     }
+    if (adopt) setOwnerId(adopt)
+    return result
   } finally {
     close()
   }

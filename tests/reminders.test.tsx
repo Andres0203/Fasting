@@ -99,3 +99,24 @@ it('olvida el teléfono que ya no existe o que desactiva los avisos', async () =
   expect(values.get('devices')).toEqual([])
   expect((await post('/push/test', { endpoint })).status).toBe(502)
 })
+
+it('no deshace lo que otro teléfono cambia mientras se envía un aviso', async () => {
+  const other = 'https://web.push.apple.com/otro'
+  await post('/push/sync', schedule)
+  push.mockImplementationOnce(async () => {
+    // Arrives while the first device's push is still in flight.
+    await post('/push/sync', { ...schedule, endpoint: other })
+    return new Response(null, { status: 201 })
+  })
+  vi.setSystemTime(alarm!)
+  await server.alarm()
+  expect((values.get('devices') as { endpoint: string }[]).map(row => row.endpoint)).toEqual([endpoint, other])
+
+  push.mockImplementationOnce(async () => {
+    await post('/push/off', { endpoint: other })
+    return new Response(null, { status: 410 })
+  })
+  vi.setSystemTime(alarm!)
+  await server.alarm()
+  expect(values.get('devices')).toEqual([])
+})

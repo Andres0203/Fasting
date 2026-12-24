@@ -11,6 +11,7 @@ export type ReminderStorage = {
   deleteAlarm(): Promise<void>
 }
 
+const maxDevices = 20
 const subject = 'https://andres0203.github.io/Fasting/'
 const base64url = (bytes: ArrayBuffer | Uint8Array) => {
   let binary = ''
@@ -71,7 +72,7 @@ export class Reminders {
     const signature = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(unsigned))
     try {
       const response = await fetch(endpoint, {
-        method: 'POST', redirect: 'manual',
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000),
         headers: { TTL: '3600', Urgency: 'normal', Authorization: `vapid t=${unsigned}.${base64url(signature)}, k=${publicKey}` },
       })
       return response.status
@@ -101,7 +102,8 @@ export class Reminders {
       const now = Date.now()
       // A fasting goal already passed is not announced late.
       const fastEnd = input.data.fastEnd && Date.parse(input.data.fastEnd) > now ? input.data.fastEnd : null
-      const others = (await this.devices()).filter(device => device.endpoint !== input.data.endpoint).slice(-3)
+      // Room for a few people with a few installations each; the least recently updated goes first.
+      const others = (await this.devices()).filter(device => device.endpoint !== input.data.endpoint).slice(1 - maxDevices)
       const nextWater = nextTime(input.data.water, input.data.timezone, now)
       await this.keep([...others, ...(nextWater === null && fastEnd === null && !input.data.water.length ? []
         : [{ ...input.data, fastEnd, nextWater }])])
@@ -121,22 +123,30 @@ export class Reminders {
     return Response.json({ error: 'not_found' }, { status: 404 })
   }
 
+  /**
+   * The new schedule is stored before anything is sent: while a push is in flight other requests
+   * run, and writing the old list afterwards would undo another device's changes.
+   */
   async alarm() {
     const now = Date.now()
-    const kept: Device[] = []
-    for (const device of await this.devices()) {
+    const due: string[] = []
+    await this.keep((await this.devices()).map(device => {
       const water = device.nextWater !== null && device.nextWater <= now + 30_000
       const fast = device.fastEnd !== null && Date.parse(device.fastEnd) <= now + 30_000
       // A long delay makes a water reminder pointless; it waits for the next one.
       const late = water && now - device.nextWater! > 30 * 60_000
-      const status = (water && !late) || fast ? await this.push(device.endpoint) : 201
-      if (status === 404 || status === 410) continue
-      kept.push({
+      if ((water && !late) || fast) due.push(device.endpoint)
+      return {
         ...device,
         nextWater: water ? nextTime(device.water, device.timezone, Math.max(now, device.nextWater!) + 30_000) : device.nextWater,
         fastEnd: fast ? null : device.fastEnd,
-      })
+      }
+    }))
+    const gone = new Set<string>()
+    for (const endpoint of due) {
+      const status = await this.push(endpoint)
+      if (status === 404 || status === 410) gone.add(endpoint)
     }
-    await this.keep(kept)
+    if (gone.size) await this.keep((await this.devices()).filter(device => !gone.has(device.endpoint)))
   }
 }
