@@ -8,7 +8,7 @@ export type Values = Record<string, string>
 export type Field = { name: string; label: string } & (
   | { type: 'select'; options: readonly (readonly [string, string])[] }
   | { type: 'checks'; options: readonly (readonly [string, string])[] }
-  | { type: 'number' | 'text' | 'textarea' }
+  | { type: 'number' | 'text' | 'textarea' | 'datetime' }
 )
 
 export type EntryForm<K extends JournalKind> = {
@@ -16,6 +16,8 @@ export type EntryForm<K extends JournalKind> = {
   name: string
   fields: readonly Field[]
   blank: Values
+  /** Label of the record's own instant. */
+  atLabel?: string
   toValues: (entry: EntryOf<K>) => Values
   /** Fields of the record besides kind, instant and notes. */
   toFields: (values: Values) => Record<string, unknown>
@@ -54,6 +56,8 @@ function Control({ field, value, onChange }: { field: Field; value: string; onCh
         </select>
       ) : field.type === 'textarea' ? (
         <textarea rows={2} maxLength={4000} value={value} onChange={event => onChange(event.target.value)} />
+      ) : field.type === 'datetime' ? (
+        <input type="datetime-local" value={value} onChange={event => onChange(event.target.value)} />
       ) : field.type === 'number' ? (
         <input type="number" inputMode="decimal" step="any" value={value} onChange={event => onChange(event.target.value)} />
       ) : (
@@ -189,7 +193,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
             {form.fields.map(field => (
               <Control key={field.name} field={field} value={values[field.name] ?? ''} onChange={value => change(field.name, value)} />
             ))}
-            <label className="profile-field">Fecha y hora
+            <label className="profile-field">{form.atLabel ?? 'Fecha y hora'}
               <input type="datetime-local" value={values.at ?? ''} max={toLocalInput(new Date().toISOString())}
                 onChange={event => change('at', event.target.value)} />
             </label>

@@ -1,9 +1,8 @@
-import { Camera } from 'lucide-react'
-import { useState } from 'react'
+import { Camera, Settings2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { MealAnalysis } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
-import { Section } from './EntryList'
 import { analyzeMeal, compressPhoto, forgetCamera, loadCamera, saveCamera, type CameraConfig } from './meal-camera'
 import type { Journal } from './useJournal'
 
@@ -36,7 +35,8 @@ function Setup({ config, onChange }: { config: CameraConfig | null; onChange: (c
 }
 
 /** Photo → estimate → editable draft. Nothing is recorded until the meal form is saved. */
-export function MealPhoto({ journal, showCalories }: { journal: Journal; showCalories: boolean }) {
+export function MealPhoto({ journal, showCalories, heading }: { journal: Journal; showCalories: boolean; heading: ReactNode }) {
+  const [settings, setSettings] = useState(false)
   const [config, setConfig] = useState(loadCamera)
   const [photo, setPhoto] = useState('')
   const [detail, setDetail] = useState('')
@@ -80,13 +80,22 @@ export function MealPhoto({ journal, showCalories }: { journal: Journal; showCal
 
   return (
     <div className="space-y-3">
-      {config && (
-        <label className="button button-secondary file-button">
-          <Camera size={18} aria-hidden="true" />Foto de la comida
-          <input type="file" accept="image/*" className="sr-only" disabled={working}
-            onChange={event => { void pick(event.target.files?.[0]); event.target.value = '' }} />
-        </label>
-      )}
+      <div className="card-head">
+        {heading}
+        {config && (
+          <label className="button button-secondary file-button round-action" title="Foto de la comida">
+            <Camera size={20} strokeWidth={1.7} aria-hidden="true" /><span className="sr-only">Foto de la comida</span>
+            <input type="file" accept="image/*" className="sr-only" disabled={working}
+              onChange={event => { void pick(event.target.files?.[0]); event.target.value = '' }} />
+          </label>
+        )}
+        <SecondaryButton className="round-action" aria-expanded={settings}
+          aria-label={config ? 'Ajustes de la cámara' : 'Activar la cámara'} title={config ? 'Ajustes de la cámara' : 'Activar la cámara'}
+          onClick={() => setSettings(!settings)}>
+          {config ? <Settings2 size={20} strokeWidth={1.7} aria-hidden="true" /> : <Camera size={20} strokeWidth={1.7} aria-hidden="true" />}
+        </SecondaryButton>
+      </div>
+      {settings && <Setup config={config} onChange={setConfig} />}
       {photo && config && (
         <section className="space-y-3" aria-label="Análisis de la foto">
           <img className="meal-preview" src={photo} alt="Foto elegida" />
@@ -129,9 +138,6 @@ export function MealPhoto({ journal, showCalories }: { journal: Journal; showCal
         </section>
       )}
       {problem && <p role="alert">{problem}</p>}
-      <Section title={config ? 'Ajustes de la cámara' : 'Activar la cámara'}>
-        {() => <Setup config={config} onChange={setConfig} />}
-      </Section>
     </div>
   )
 }

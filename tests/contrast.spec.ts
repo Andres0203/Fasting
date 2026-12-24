@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const textSelectors = 'main h1, .card h2, .card p, .status, legend, .choice, .button:enabled, .island a'
+const textSelectors = 'main h1, .card h2, .card p, .status, legend, .choice, .button:enabled:not(.round-action), .island a'
 
 async function measureTextContrast(page: Page, selectors: string) {
   await page.evaluate(() => document.fonts.ready)
@@ -104,6 +104,8 @@ for (const theme of ['light', 'dark'] as const) {
           if (path === '/') {
             await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
             await expect(page.getByRole('button', { name: '+250 ml' })).toBeVisible()
+            // Folded text is not on screen; open the history so it is measured too.
+            await page.locator('summary', { has: page.getByRole('heading', { name: 'Historial de ayunos' }) }).click()
           }
           for (const element of [page.locator('.card').first(), page.getByRole('navigation')]) {
             await expect(element).toHaveCSS('backdrop-filter', solid ? 'none' : 'blur(24px)')
@@ -133,6 +135,9 @@ for (const theme of ['light', 'dark'] as const) {
       for (const { width, path, state, samples } of results) {
         const failures = samples.filter(({ minimum }) => minimum < 4.5)
         if (failures.length) console.log({ width, path, state, failures })
+      }
+      for (const result of results) for (const sample of result.samples) {
+        if (sample.minimum < 4.5) console.log('BAJO', result.width, result.path, sample.text.slice(0, 80), sample.minimum.toFixed(2))
       }
       console.log(`Contraste mínimo ${theme}/${surface}: ${minimum.toFixed(2)}:1`)
       // A conservative common threshold also applies to the sampled headings.

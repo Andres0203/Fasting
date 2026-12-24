@@ -25,6 +25,12 @@ export const journalEntrySchema = z.discriminatedUnion('kind', [
     kcalMin: energy, kcalMax: energy,
   }).refine(row => row.kcalMin === null || row.kcalMax === null || row.kcalMin <= row.kcalMax, { path: ['kcalMax'] }),
   z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
+  // `at` is when the person woke up.
+  z.strictObject({ ...common, kind: z.literal('sleep'), bedAt: utcInstantSchema, quality: level })
+    .refine(row => {
+      const slept = Date.parse(row.at) - Date.parse(row.bedAt)
+      return slept > 0 && slept <= 86_400_000
+    }, { path: ['bedAt'] }),
   z.strictObject({ ...common, kind: z.literal('measure'), type: z.enum(measureTypes), value: positiveNumberSchema }),
   z.strictObject({
     ...common, kind: z.literal('mood'), hunger: level, anxiety: level, emotion: shortText, context: shortText,
@@ -49,7 +55,7 @@ export type JournalInput = Content<JournalEntry>
 
 // At most one unsaved form per kind. Values are the raw control strings.
 export const journalDraftSchema = z.strictObject({
-  kind: z.enum(['beverage', 'meal', 'weight', 'measure', 'mood', 'digestion']),
+  kind: z.enum(['beverage', 'meal', 'weight', 'measure', 'mood', 'digestion', 'sleep']),
   entryId: uuidSchema.nullable(),
   revision: z.int().positive().nullable(),
   values: z.record(z.string(), z.string()),

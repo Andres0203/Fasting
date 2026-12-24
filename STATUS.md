@@ -81,3 +81,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Resumen del día y edición del historial — integrado (PR #28)
 [Registro](docs/tasks/2.7-resumen-dia.md). Pendiente confirmar la edición en iPhone.
+
+## Resumen por periodos, sueño y ventana de alimentación — en revisión
+[Registro](docs/tasks/2.8-resumen-periodos.md).

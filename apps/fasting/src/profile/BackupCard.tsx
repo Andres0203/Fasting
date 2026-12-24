@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { Backup, RestoreCount } from '../data/schemas/backup'
 import { BackupError, createBackup, readBackup, restoreBackup } from '../domain/backup/backup'
+import { lastBackupKey } from '../domain/backup/reminder'
 import { Section } from '../journal/EntryList'
 
 const reasons = {
@@ -18,14 +19,17 @@ const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fa
 
 /** The share sheet is how an installed iPhone app saves to Files or iCloud. */
 function save(file: File) {
+  const saved = () => localStorage.setItem(lastBackupKey, new Date().toISOString())
   if (navigator.canShare?.({ files: [file] })) {
-    void navigator.share({ files: [file] }).catch(() => undefined)
+    // A dismissed share sheet rejects: that copy was not saved.
+    void navigator.share({ files: [file] }).then(saved, () => undefined)
     return
   }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
   link.download = file.name
   link.click()
+  saved()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 

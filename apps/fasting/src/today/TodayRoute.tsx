@@ -151,13 +151,21 @@ function TimesEditor({ draft, session, others, busy, write, register, editing, s
   )
 }
 
+/** Counts the time since the last fast ended. After a day without fasting it rests again. */
+function EatingDial({ since, minutes }: { since: string | null; minutes: number | null }) {
+  const now = useNow()
+  const elapsed = since === null ? null : Math.max(0, now - Date.parse(since))
+  if (elapsed === null || elapsed >= 86_400_000) return <FastDial />
+  return <FastDial eating elapsed={elapsed} ratio={Math.min(1, elapsed / ((1440 - (minutes ?? 720)) * 60_000 || 1))} />
+}
+
 /** The clock face, always on screen. Without `ratio` there is no ongoing fast and it rests at zero. */
-function FastDial({ elapsed = 0, ratio }: { elapsed?: number; ratio?: number }) {
+function FastDial({ elapsed = 0, ratio, eating = false }: { elapsed?: number; ratio?: number; eating?: boolean }) {
   const running = ratio !== undefined
   const percent = Math.floor((ratio ?? 0) * 100)
   return (
-    <div className="fast-ring">
-      <svg viewBox="0 0 120 120" {...(running ? {
+    <div className={eating ? 'fast-ring eating' : 'fast-ring'}>
+      <svg viewBox="0 0 120 120" {...(running && !eating ? {
         role: 'progressbar', 'aria-label': 'Progreso hacia la duración orientativa',
         'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
       } : { 'aria-hidden': true })}>
@@ -165,8 +173,9 @@ function FastDial({ elapsed = 0, ratio }: { elapsed?: number; ratio?: number }) 
         {running && <circle cx="60" cy="60" r="55" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />}
       </svg>
       <div>
-        <p className="fast-clock" role="timer" aria-label="Tiempo transcurrido">{clockLabel(elapsed)}</p>
-        <p className="text-muted">{running ? `transcurrido · ${percent}%` : 'sin iniciar'}</p>
+        <p className="fast-clock" role="timer" aria-label={eating ? 'Tiempo desde el último ayuno' : 'Tiempo transcurrido'}>
+          {clockLabel(elapsed)}</p>
+        <p className="text-muted">{eating ? 'ventana de alimentación' : running ? `transcurrido · ${percent}%` : 'sin iniciar'}</p>
       </div>
     </div>
   )
@@ -219,8 +228,8 @@ function ActiveFast({ session, others, busy, write, register, editing }: {
   )
 }
 
-function IdleFast({ preference, busy, write, navigate }: {
-  preference: FastingPreference | null; busy: boolean; write: Write; navigate: Props['navigate']
+function IdleFast({ preference, since, busy, write, navigate }: {
+  preference: FastingPreference | null; since: string | null; busy: boolean; write: Write; navigate: Props['navigate']
 }) {
   const [chosen, setChosen] = useState<number | null>(null)
   const settings = (
@@ -241,7 +250,7 @@ function IdleFast({ preference, busy, write, navigate }: {
   return (
     <GlassCard className="space-y-4" aria-labelledby="fast-heading">
       <h2 id="fast-heading">Sin ayuno en curso</h2>
-      <FastDial />
+      <EatingDial since={since} minutes={minutes} />
       <fieldset className="space-y-4" disabled={busy}>
         <DurationSelect value={minutes} onChange={setChosen} />
         <div className="start-row">
@@ -258,8 +267,9 @@ function IdleFast({ preference, busy, write, navigate }: {
   )
 }
 
-function History({ rows, active, busy, write, register, editing }: {
+function History({ rows, active, busy, write, register, editing, open, onToggle }: {
   rows: FastSession[]; active: FastSession | null; busy: boolean; write: Write; register: Props['register']; editing: Editing
+  open: boolean; onToggle: (open: boolean) => void
 }) {
   const [count, setCount] = useState(10)
   const [deleting, setDeleting] = useState<FastSession | null>(null)
@@ -268,7 +278,11 @@ function History({ rows, active, busy, write, register, editing }: {
   const shown = Math.max(count, rows.findIndex(row => row.id === editing.draft?.sessionId) + 1)
   return (
     <GlassCard className="space-y-3" aria-labelledby="history-heading">
-      <h2 id="history-heading">Historial de ayunos</h2>
+      {/* A correction in progress is never hidden. */}
+      <details className="disclosure" open={open || rows.some(row => row.id === editing.draft?.sessionId)}
+        onToggle={event => onToggle(event.currentTarget.open)}>
+      <summary><h2 id="history-heading">Historial de ayunos</h2></summary>
+      <div className="space-y-3">
       {rows.length === 0 ? <p>Aquí aparecerán los ayunos que finalices.</p> : (
         <ol className="fast-history" aria-labelledby="history-heading">
           {rows.slice(0, shown).map(row => (
@@ -296,6 +310,8 @@ function History({ rows, active, busy, write, register, editing }: {
         </ol>
       )}
       {rows.length > shown && <SecondaryButton onClick={() => setCount(shown + 10)}>Ver más</SecondaryButton>}
+      </div>
+      </details>
       {deleting && <ConfirmDialog title="¿Borrar este registro?"
         detail={`Se eliminará el ayuno del ${formatInstant(deleting.startedAt)}. No se puede recuperar.`}
         keepLabel="Conservar" confirmLabel="Sí, borrar" keep={() => setDeleting(null)} confirm={() => {
@@ -326,6 +342,7 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
   const busyRef = useRef(false)
   // The fast just finished in this visit, which can still be resumed.
   const [finished, setFinished] = useState<string | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
 
   useEffect(() => {
     let live = true
@@ -456,10 +473,15 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
           {state.active
             ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
                 busy={busy} write={write} register={register} editing={editing} />
-            : <IdleFast preference={preference} busy={busy} write={write} navigate={navigate} />}
-          <TodaySummary active={state.active} history={state.history} applyAppearance={applyAppearance} />
+            : <IdleFast preference={preference} since={state.history[0]?.endedAt ?? null} busy={busy} write={write} navigate={navigate} />}
+          <TodaySummary active={state.active} history={state.history} applyAppearance={applyAppearance} navigate={navigate}
+            editFasting={() => {
+              setHistoryOpen(true)
+              document.getElementById(state.active ? 'fast-heading' : 'history-heading')?.scrollIntoView({ block: 'start' })
+            }} />
           {children}
-          <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing} />
+          <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing}
+            open={historyOpen} onToggle={setHistoryOpen} />
         </>
       )}
     </>

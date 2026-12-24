@@ -125,7 +125,7 @@ test('dos builds reales conservan la versión anterior hasta que salen sus clien
     })
     expect((await fetch(url + oldScript)).status).toBe(404)
     await context.setOffline(true)
-    await first.getByRole('link', { name: 'Comidas' }).click()
+    await first.getByRole('link', { name: 'Comidas', exact: true }).click()
     await expect(first.getByText('Comidas de hoy · versión A')).toBeVisible()
     expect(await first.evaluate(async (path) => (await fetch(path)).ok, oldScript)).toBe(true)
     await first.close()

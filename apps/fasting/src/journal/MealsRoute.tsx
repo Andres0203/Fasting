@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import type { EntryOf } from '../data/schemas/journal'
-import { localDay } from '../domain/journal/summary'
+import { lastDays, localDay } from '../domain/journal/summary'
+import { dayLabel, PeriodTabs } from './PeriodTabs'
 import { EntryList, Section } from './EntryList'
 import { digestionForm, digestionSummary, mealForm, mealLabels } from './forms'
 import { MealPhoto } from './MealPhoto'
@@ -42,6 +43,7 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
   // Figures stay hidden until the profile says otherwise.
   const showCalories = useDisplay(applyAppearance)?.visible('calories') ?? false
   const [day, setDay] = useState('')
+  const [period, setPeriod] = useState(7)
   const today = localDay(new Date().toISOString())
   const data = journal.data
   return (
@@ -53,14 +55,27 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
         const on = (date: string) => meals.filter(row => localDay(row.at) === date)
         return (
           <GlassCard className="space-y-4" aria-labelledby="meals-heading">
-            <h2 id="meals-heading">Comidas de hoy</h2>
+            <MealPhoto journal={journal} showCalories={showCalories} heading={<h2 id="meals-heading">Comidas de hoy</h2>} />
             <p className="text-muted">Anotar cómo te cayó una comida no significa que ella lo causara.</p>
-            <MealPhoto journal={journal} showCalories={showCalories} />
             <EntryList form={showCalories ? mealForm : mealFormWithoutEnergy} journal={journal} rows={on(today)}
               summarize={row => summarize(row, showCalories)}
               extra={row => <Reaction meal={row} journal={journal} />}
               addLabel="Registrar comida" empty="Sin comidas registradas hoy. No hace falta pesar nada.">
-              {list => (
+              {list => (<>
+                <Section title="Días anteriores">{() => (
+                  <>
+                    <PeriodTabs value={period} onChange={setPeriod} options={[[7, 'Semana'], [30, 'Mes']]} />
+                    {(() => {
+                      const days = lastDays(today, period).slice(1).filter(date => on(date).length > 0)
+                      return days.length === 0 ? <p>Sin comidas registradas en ese periodo.</p> : days.map(date => (
+                        <div key={date} className="space-y-2">
+                          <h3>{dayLabel(date)}</h3>
+                          {list(on(date), '')}
+                        </div>
+                      ))
+                    })()}
+                  </>
+                )}</Section>
                 <Section title="Buscar un día">{() => (
                   <>
                     <label className="profile-field">Día
@@ -69,7 +84,7 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
                     {day !== '' && list(on(day), 'Sin comidas registradas ese día.')}
                   </>
                 )}</Section>
-              )}
+              </>)}
             </EntryList>
           </GlassCard>
         )

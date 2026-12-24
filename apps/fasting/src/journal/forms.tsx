@@ -1,3 +1,4 @@
+import { toLocalInput } from '../domain/fasting/timer'
 import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
 
@@ -127,4 +128,18 @@ export const digestionForm: EntryForm<'digestion'> = {
     symptoms: list(values.symptoms), intensity: number(values.intensity),
     durationMinutes: number(values.duration), bristol: number(values.bristol), mealId: values.mealId || null,
   }),
+}
+
+export const sleepForm: EntryForm<'sleep'> = {
+  kind: 'sleep', name: 'sueño', atLabel: 'Hora de despertar',
+  fields: [
+    { name: 'bedAt', label: 'Hora de acostarte', type: 'datetime' },
+    { name: 'quality', label: 'Calidad del sueño (1 a 5)', type: 'select', options: range(1, 5) },
+  ],
+  blank: { bedAt: '', quality: '' },
+  toValues: row => ({ bedAt: toLocalInput(row.bedAt), quality: optional(row.quality) }),
+  toFields: values => {
+    const bed = new Date(values.bedAt || NaN)
+    return { bedAt: Number.isNaN(bed.getTime()) ? '' : bed.toISOString(), quality: number(values.quality) }
+  },
 }
