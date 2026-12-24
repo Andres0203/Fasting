@@ -106,5 +106,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Rutinas de alimentación B03 — integrado (PR #36)
 [Registro](docs/tasks/4.1-rutinas.md). Sin cambios en el servidor. Pendientes B04–B06.
 
-## Digestión y hambre B04 — en revisión
+## Digestión y hambre B04 — integrado (PR #37)
 [Registro](docs/tasks/4.2-digestion-hambre.md). Sin cambios en el servidor. Pendientes B05–B06.
