@@ -10,6 +10,7 @@ import { EntryList, Section, type Values } from './EntryList'
 import { digestionForm, digestionSummary, mealForm, mealLabels } from './forms'
 import { MealAssist } from './MealAssist'
 import { MealPhoto } from './MealPhoto'
+import { MenuAdvisor } from './MenuAdvisor'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal, type Journal } from './useJournal'
 
@@ -72,6 +73,7 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
         const usual = knownMeals(data.entries).slice(0, 8)
         const pending = data.drafts.some(row => row.kind === 'meal')
         return (
+          <>
           <GlassCard className="space-y-4" aria-labelledby="meals-heading">
             <MealPhoto journal={journal} showCalories={showCalories} heading={<h2 id="meals-heading">Comidas de hoy</h2>} />
             <p className="text-muted">Anotar cómo te cayó una comida no significa que ella lo causara.</p>
@@ -125,6 +127,11 @@ export default function MealsRoute({ applyAppearance }: { applyAppearance: Apply
               </>)}
             </EntryList>
           </GlassCard>
+          <GlassCard className="space-y-3" aria-labelledby="menu-heading">
+            <h2 id="menu-heading">En un restaurante</h2>
+            <Section title="Elegir del menú">{() => <MenuAdvisor journal={journal} showCalories={showCalories} />}</Section>
+          </GlassCard>
+          </>
         )
       })() : !journal.error && <GlassCard><p>Abriendo tus registros…</p></GlassCard>}
     </>

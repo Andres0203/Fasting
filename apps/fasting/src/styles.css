@@ -376,3 +376,5 @@ fieldset { min-width: 0; }
 /* A chosen answer reads as filled, with a tick so it does not depend on color. */
 .button-secondary[aria-pressed="true"] { border-width: 2px; font-weight: 600; }
 .button-secondary[aria-pressed="true"]::before { content: "✓ " / ""; }
+
+.menu-page { width: 5rem; height: 6.5rem; object-fit: cover; border-radius: .75rem; }
