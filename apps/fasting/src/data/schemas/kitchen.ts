@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { dietTypeSchema } from './enums'
 import { mealTypes } from './journal'
+import { recipeSchema } from './recipes'
 import { civilDateSchema, editableMetadata, uuidSchema } from './primitives'
 
 // Preview records of the kitchen: tastes, what is at home, what to buy and what is planned.
@@ -19,6 +20,8 @@ export const kitchenRecordSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ ...common, kind: z.literal('pantry'), name, quantity, place: z.enum(places) }),
   z.strictObject({ ...common, kind: z.literal('shopping'), name, quantity, done: z.boolean() }),
+  // A suggested recipe the person chose to keep.
+  z.strictObject({ ...common, kind: z.literal('recipe'), recipe: recipeSchema }),
   // A plan is not what was eaten: `eaten` only marks that the person recorded it as a meal.
   z.strictObject({
     ...common, kind: z.literal('plan'), date: civilDateSchema, meal: z.enum(mealTypes),

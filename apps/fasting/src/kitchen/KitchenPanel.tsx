@@ -3,13 +3,14 @@ import type { KitchenOf } from '../data/schemas/kitchen'
 import type { Journal } from '../journal/useJournal'
 import { Pantry, Shopping } from './Lists'
 import { Plan } from './Plan'
+import { RecipesPanel } from './RecipesPanel'
 import { Tastes } from './Tastes'
 import { useKitchen } from './useKitchen'
 
-export const kitchenTabs = { plan: 'Plan', shopping: 'Compras', pantry: 'Despensa', tastes: 'Gustos' } as const
+export const kitchenTabs = { plan: 'Plan', recipes: 'Recetas', shopping: 'Compras', pantry: 'Despensa', tastes: 'Gustos' } as const
 export type KitchenTab = keyof typeof kitchenTabs
 const titles: Record<KitchenTab, string> = {
-  plan: 'Plan de la semana', shopping: 'Lista de compras', pantry: 'En casa', tastes: 'Gustos y alergias',
+  plan: 'Plan de la semana', recipes: 'Recetas', shopping: 'Lista de compras', pantry: 'En casa', tastes: 'Gustos y alergias',
 }
 
 export function KitchenPanel({ tab, journal, today }: { tab: KitchenTab; journal: Journal; today: string }) {
@@ -21,6 +22,7 @@ export function KitchenPanel({ tab, journal, today }: { tab: KitchenTab; journal
       {kitchen.error && <p role="alert">{kitchen.error}</p>}
       {!kitchen.records || !journal.data ? !kitchen.error && <p>Abriendo tu cocina…</p>
         : tab === 'plan' ? <Plan kitchen={kitchen} journal={journal} tastes={tastes} today={today} />
+          : tab === 'recipes' ? <RecipesPanel kitchen={kitchen} tastes={tastes} today={today} />
           : tab === 'shopping' ? <Shopping kitchen={kitchen} />
             : tab === 'pantry' ? <Pantry kitchen={kitchen} />
               : <Tastes kitchen={kitchen} saved={tastes} />}

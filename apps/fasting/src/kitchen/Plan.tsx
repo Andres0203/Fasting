@@ -3,7 +3,7 @@ import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/c
 import { mealTypes } from '../data/schemas/journal'
 import type { KitchenOf } from '../data/schemas/kitchen'
 import { toLocalInput } from '../domain/fasting/timer'
-import { knownMeals } from '../domain/journal/known-meals'
+import { knownMeals, plain } from '../domain/journal/known-meals'
 import { lastDays } from '../domain/journal/summary'
 import { flagged, knownFor, missingIngredients, planFor } from '../domain/kitchen/plan'
 import { mealForm, mealLabels } from '../journal/forms'
@@ -34,8 +34,11 @@ export function Plan({ kitchen, journal, tastes, today }: {
 
   async function eat(plan: KitchenOf<'plan'>) {
     const known = knownFor(entries, plan.description)
+    const recipe = records.filter(row => row.kind === 'recipe')
+      .find(row => plain(row.recipe.title) === plain(plan.description))?.recipe
     const saved = await journal.write(store => store.save({
-      ...(known ? mealForm.toFields(mealForm.toValues(known)) : { kcalMin: null, kcalMax: null }),
+      ...(known ? mealForm.toFields(mealForm.toValues(known))
+        : { kcalMin: recipe?.kcalMin ?? null, kcalMax: recipe?.kcalMax ?? null }),
       kind: 'meal', type: plan.meal, description: plan.description, portion: plan.portion || known?.portion || null,
       at: new Date().toISOString(), notes: null,
     } as Parameters<typeof store.save>[0], null, true), 'Comida registrada en el diario.')
