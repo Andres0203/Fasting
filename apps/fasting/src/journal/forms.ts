@@ -1,9 +1,12 @@
-import { beverageTypes, measureTypes, symptomTypes, triggerTypes } from '../data/schemas/journal'
+import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
 
 export const beverageLabels: Record<typeof beverageTypes[number], string> = {
   water: 'Agua', sparkling: 'Agua con gas', soda_sugar: 'Gaseosa azucarada', soda_zero: 'Gaseosa sin azúcar',
   juice: 'Jugo', coffee: 'Café', tea: 'Té', milk: 'Bebida con leche', sports: 'Bebida deportiva', other: 'Otra',
+}
+export const mealLabels: Record<typeof mealTypes[number], string> = {
+  breakfast: 'Desayuno', lunch: 'Almuerzo', dinner: 'Cena', snack: 'Merienda',
 }
 export const measureLabels: Record<typeof measureTypes[number], string> = {
   waist: 'Cintura', hip: 'Cadera', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo',
@@ -30,6 +33,18 @@ export const beverageForm: EntryForm<'beverage'> = {
   blank: { type: 'water', volume: '' },
   toValues: row => ({ type: row.type, volume: String(row.volumeMl) }),
   toFields: values => ({ type: values.type, volumeMl: number(values.volume) }),
+}
+
+export const mealForm: EntryForm<'meal'> = {
+  kind: 'meal', name: 'comida',
+  fields: [
+    { name: 'type', label: 'Momento (opcional)', type: 'select', options: [['', 'Sin indicar'], ...Object.entries(mealLabels)] },
+    { name: 'description', label: 'Qué comiste', type: 'textarea' },
+    { name: 'portion', label: 'Porción o cantidad (opcional)', type: 'text' },
+  ],
+  blank: { type: '', description: '', portion: '' },
+  toValues: row => ({ type: optional(row.type), description: row.description, portion: optional(row.portion) }),
+  toFields: values => ({ type: values.type || null, description: values.description?.trim() ?? '', portion: text(values.portion) }),
 }
 
 export const weightForm: EntryForm<'weight'> = {

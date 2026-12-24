@@ -1,9 +1,10 @@
 import { z } from 'zod'
 import { editableMetadata, positiveNumberSchema, utcInstantSchema, uuidSchema } from './primitives'
 
-// Synthetic preview records for hydration, progress and wellbeing. Not an approved production
+// Synthetic preview records for meals, hydration, progress and wellbeing. Not an approved production
 // contract: only weight follows the fields of the approved Measurement (value, kg, instant).
 export const beverageTypes = ['water', 'sparkling', 'soda_sugar', 'soda_zero', 'juice', 'coffee', 'tea', 'milk', 'sports', 'other'] as const
+export const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export const measureTypes = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const
 export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'coffee', 'alcohol', 'other'] as const
 export const symptomTypes = ['bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
@@ -14,6 +15,11 @@ const common = { id: uuidSchema, at: utcInstantSchema, notes: z.string().max(400
 
 export const journalEntrySchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...common, kind: z.literal('beverage'), type: z.enum(beverageTypes), volumeMl: z.int().min(1).max(5000) }),
+  // What was actually eaten. Planned meals and nutritional estimates are not part of this record.
+  z.strictObject({
+    ...common, kind: z.literal('meal'), type: z.enum(mealTypes).nullable(),
+    description: z.string().min(1).max(4000), portion: shortText,
+  }),
   z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
   z.strictObject({ ...common, kind: z.literal('measure'), type: z.enum(measureTypes), value: positiveNumberSchema }),
   z.strictObject({
@@ -35,7 +41,7 @@ export type JournalInput = Content<JournalEntry>
 
 // At most one unsaved form per kind. Values are the raw control strings.
 export const journalDraftSchema = z.strictObject({
-  kind: z.enum(['beverage', 'weight', 'measure', 'mood', 'digestion']),
+  kind: z.enum(['beverage', 'meal', 'weight', 'measure', 'mood', 'digestion']),
   entryId: uuidSchema.nullable(),
   revision: z.int().positive().nullable(),
   values: z.record(z.string(), z.string()),

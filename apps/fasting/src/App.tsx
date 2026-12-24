@@ -23,6 +23,7 @@ const TodayRoute = lazy(() => import('./today/TodayRoute'))
 const Hydration = lazy(() => import('./journal/Hydration'))
 const ProgressRoute = lazy(() => import('./journal/ProgressRoute'))
 const WellbeingRoute = lazy(() => import('./journal/WellbeingRoute'))
+const MealsRoute = lazy(() => import('./journal/MealsRoute'))
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -184,6 +185,10 @@ export function App() {
               </Suspense>
             </TodayRoute>
           </Suspense>
+        ) : path === shellDestinations[1] ? (
+          <Suspense fallback={<p role="status">Cargando Comidas…</p>}>
+            <MealsRoute applyAppearance={applyAppearance}/>
+          </Suspense>
         ) : path === shellDestinations[2] ? (
           <Suspense fallback={<p role="status">Cargando Progreso…</p>}>
             <ProgressRoute applyAppearance={applyAppearance}/>
@@ -194,11 +199,9 @@ export function App() {
           </Suspense>
         ) : (
           <GlassCard className="space-y-3">
-            <StatusIndicator state={destination ? 'pending' : 'unavailable'} />
-            <EmptyState title={destination ? 'Sección en preparación' : 'No encontramos esta página'}>
-              {destination
-                ? 'Esta sección estará disponible en una próxima etapa de Ritmo.'
-                : 'Elige un destino en la navegación principal.'}
+            <StatusIndicator state="unavailable" />
+            <EmptyState title="No encontramos esta página">
+              Elige un destino en la navegación principal.
             </EmptyState>
           </GlassCard>
         )}

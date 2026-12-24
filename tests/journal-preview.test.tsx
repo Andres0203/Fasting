@@ -30,6 +30,7 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
       { ...water, volumeMl: 0 },
       { ...water, at: new Date(time + 1).toISOString() },
       { kind: 'weight', value: -1, at, notes: null },
+      { kind: 'meal', type: null, description: '', portion: null, at, notes: null },
       {
         kind: 'mood', hunger: null, anxiety: null, emotion: null, context: null, foods: null,
         triggers: [], strategy: null, outcome: null, at, notes: null,
@@ -42,6 +43,8 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
     expect(hydrationTotals(beverages, localDay(at))).toMatchObject({ water: 500, total: 650 })
     await store.remove({ id: row.id, revision: 2 })
     expect((await store.read()).entries).toHaveLength(2)
+    await store.save({ kind: 'meal', type: null, description: 'Sopa', portion: null, at, notes: null }, null)
+    expect((await store.read()).entries.find(entry => entry.kind === 'meal')).toMatchObject({ description: 'Sopa', type: null })
 
     expect((await store.read()).hydrationGoalMl).toBeUndefined()
     await store.setHydrationGoal(2000)

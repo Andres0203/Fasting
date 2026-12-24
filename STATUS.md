@@ -66,3 +66,6 @@ Ajustes pedidos tras la prueba en iPhone, integración y publicación autorizada
 
 ## Aviso de hidratación rápida — integrado (PR #21)
 Vaso que se derrama con 800 ml o más en 60 minutos; integración autorizada por el propietario. Sintético; NO-GO productivo vigente.
+
+## Registro manual de comidas — integrado (PR #22)
+Primer corte autorizado por el propietario: [registro](docs/tasks/2.3-comidas.md). Sintético; NO-GO productivo vigente.
