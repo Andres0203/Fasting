@@ -91,14 +91,20 @@ function Group({ summary, children }: { summary: ReactNode; children: () => Reac
   )
 }
 
-export function EntryList<K extends JournalKind>({ form, journal, rows, summarize, addLabel, empty, group, children }: {
+export function EntryList<K extends JournalKind>({ form, journal, rows, summarize, addLabel, empty, group, children, scope, extra }: {
   form: EntryForm<K>; journal: Journal; rows: EntryOf<K>[]
   summarize: (entry: EntryOf<K>) => ReactNode; addLabel: string; empty: string
   group?: Grouping<K>
   /** Extra sections that list other records with the same actions and share this form. */
   children?: (list: (rows: EntryOf<K>[], empty: string) => ReactNode) => ReactNode
+  /** Fixed values for records of this list. Its form only opens for drafts that carry them. */
+  scope?: Values
+  /** Shown under each record. */
+  extra?: (entry: EntryOf<K>) => ReactNode
 }) {
-  const draft = journal.data!.drafts.find(row => row.kind === form.kind) ?? null
+  const pending = journal.data!.drafts.find(row => row.kind === form.kind)
+  const elsewhere = !!pending && Object.entries(scope ?? {}).some(([key, value]) => pending.values[key] !== value)
+  const draft = elsewhere ? null : pending ?? null
   const [adding, setAdding] = useState(false)
   const [problem, setProblem] = useState('')
   const [deleting, setDeleting] = useState<EntryOf<K> | null>(null)
@@ -112,7 +118,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
   const [initialAt, setInitialAt] = useState('')
   const all = journal.data!.entries.filter(row => row.kind === form.kind) as EntryOf<K>[]
   const edited = draft?.entryId ? all.find(row => row.id === draft.entryId) : undefined
-  const values = draft?.values ?? { ...form.blank, at: initialAt, notes: '' }
+  const values = draft?.values ?? { ...form.blank, ...scope, at: initialAt, notes: '' }
 
   function change(name: string, value: string) {
     setProblem('')
@@ -152,11 +158,12 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
         <SecondaryButton disabled={journal.busy} aria-label={`Borrar ${form.name} del ${formatInstant(row.at)}`}
           onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
       </div>
+      {extra?.(row)}
     </li>
   )
 
   function renderRows(shown: EntryOf<K>[], none: string) {
-    if (shown.length === 0) return <p>{none}</p>
+    if (shown.length === 0) return none ? <p>{none}</p> : null
     if (!group) {
       return <ol className="fast-history" aria-label={`Registros: ${form.name}`}>{shown.slice(0, count).map(item)}</ol>
     }
@@ -170,10 +177,11 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
   return (
     <div className="space-y-3">
       {!open && (
-        <PrimaryButton disabled={journal.busy} onClick={() => { setInitialAt(toLocalInput(new Date().toISOString())); setAdding(true) }}>
+        <PrimaryButton disabled={journal.busy || elsewhere} onClick={() => { setInitialAt(toLocalInput(new Date().toISOString())); setAdding(true) }}>
           {addLabel}
         </PrimaryButton>
       )}
+      {!open && elsewhere && <p className="text-muted">Primero guarda o descarta el registro de {form.name} que tienes a medias.</p>}
       {open && (
         <form ref={formRef} className="space-y-3" noValidate aria-label={form.name} onSubmit={event => { event.preventDefault(); void save() }}>
           <fieldset className="space-y-3" disabled={journal.busy}>

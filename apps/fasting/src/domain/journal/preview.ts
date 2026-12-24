@@ -70,6 +70,12 @@ export async function openJournalPreview(now: () => number = Date.now) {
     remove: (editing: NonNullable<Editing>) => run('rw', async () => {
       const entry = await current(editing)
       await entries.delete(entry.id)
+      // Observations noted after a deleted meal stay, on their own.
+      if (entry.kind === 'meal') {
+        for (const row of (await entries.where('kind').equals('digestion').toArray()).map(row => validate(journalEntrySchema, row))) {
+          if (row.kind === 'digestion' && row.mealId === entry.id) await entries.put({ ...row, mealId: null })
+        }
+      }
       const draft = await drafts.get(entry.kind)
       if (draft !== undefined && validate(journalDraftSchema, draft).entryId === entry.id) await drafts.delete(entry.kind)
     }),

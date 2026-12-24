@@ -1,4 +1,4 @@
-import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes } from '../data/schemas/journal'
+import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
 
 export const beverageLabels: Record<typeof beverageTypes[number], string> = {
@@ -16,7 +16,7 @@ export const triggerLabels: Record<typeof triggerTypes[number], string> = {
   coffee: 'Café', alcohol: 'Alcohol', other: 'Otro',
 }
 export const symptomLabels: Record<typeof symptomTypes[number], string> = {
-  bloating: 'Distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
+  none: 'Sin molestias', bloating: 'Inflamación o distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
   urgency: 'Urgencia intestinal', nausea: 'Náuseas', reflux: 'Reflujo',
 }
 
@@ -66,6 +66,17 @@ export const measureForm: EntryForm<'measure'> = {
   toFields: values => ({ type: values.type, value: number(values.value) }),
 }
 
+export function digestionSummary(row: EntryOf<'digestion'>) {
+  return (
+    <>
+      <p className="font-medium">{row.symptoms.map(key => symptomLabels[key]).join(', ') || 'Deposición'}</p>
+      <p>{[row.intensity !== null && `Intensidad ${row.intensity}/10`,
+        row.durationMinutes !== null && `${row.durationMinutes} min`,
+        row.bristol !== null && `Bristol ${row.bristol}`].filter(Boolean).join(' · ')}</p>
+    </>
+  )
+}
+
 export const moodForm: EntryForm<'mood'> = {
   kind: 'mood', name: 'hambre o ansiedad',
   fields: [
@@ -99,13 +110,13 @@ export const digestionForm: EntryForm<'digestion'> = {
     { name: 'duration', label: 'Duración en minutos (opcional)', type: 'number' },
     { name: 'bristol', label: 'Escala de Bristol (opcional)', type: 'select', options: range(1, 7) },
   ],
-  blank: { symptoms: '', intensity: '', duration: '', bristol: '' },
+  blank: { symptoms: '', intensity: '', duration: '', bristol: '', mealId: '' },
   toValues: row => ({
     symptoms: row.symptoms.join(','), intensity: optional(row.intensity),
-    duration: optional(row.durationMinutes), bristol: optional(row.bristol),
+    duration: optional(row.durationMinutes), bristol: optional(row.bristol), mealId: optional(row.mealId),
   }),
   toFields: values => ({
     symptoms: list(values.symptoms), intensity: number(values.intensity),
-    durationMinutes: number(values.duration), bristol: number(values.bristol),
+    durationMinutes: number(values.duration), bristol: number(values.bristol), mealId: values.mealId || null,
   }),
 }

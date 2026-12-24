@@ -7,7 +7,8 @@ export const beverageTypes = ['water', 'sparkling', 'soda_sugar', 'soda_zero', '
 export const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export const measureTypes = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const
 export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'coffee', 'alcohol', 'other'] as const
-export const symptomTypes = ['bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
+// 'none' records that a meal sat well, so days without trouble are not confused with missing data.
+export const symptomTypes = ['none', 'bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
 
 const shortText = z.string().max(120).nullable()
 const level = z.int().min(1).max(5).nullable()
@@ -30,7 +31,11 @@ export const journalEntrySchema = z.discriminatedUnion('kind', [
     ...common, kind: z.literal('digestion'), symptoms: z.array(z.enum(symptomTypes)),
     intensity: z.int().min(0).max(10).nullable(), durationMinutes: z.int().nonnegative().nullable(),
     bristol: z.int().min(1).max(7).nullable(),
-  }).refine(row => row.symptoms.length > 0 || row.bristol !== null, { path: ['symptoms'] }),
+    // Meal the observation was noted after. It does not claim that the meal caused it.
+    // The default reads the records saved before this field existed.
+    mealId: uuidSchema.nullable().default(null),
+  }).refine(row => row.symptoms.length > 0 || row.bristol !== null, { path: ['symptoms'] })
+    .refine(row => !row.symptoms.includes('none') || row.symptoms.length === 1, { path: ['symptoms'] }),
 ])
 
 export type JournalEntry = z.infer<typeof journalEntrySchema>
