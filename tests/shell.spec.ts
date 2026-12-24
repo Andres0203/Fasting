@@ -25,6 +25,8 @@ for (const width of [320, 375, 390, 430]) {
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       if (name === 'Perfil') await expect(page.getByRole('button', { name: 'Abrir perfil de ejemplo' })).toBeVisible()
       else if (name === 'Hoy') await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
+      else if (name === 'Progreso') await expect(page.getByRole('heading', { name: 'Medidas' })).toBeVisible()
+      else if (name === 'Bienestar') await expect(page.getByRole('heading', { name: 'Digestión' })).toBeVisible()
       else await expect(page.getByText('Sección en preparación')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }
