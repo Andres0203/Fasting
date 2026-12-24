@@ -6,6 +6,7 @@ import type { Profile } from '../data/schemas/health'
 import type { AppearancePreference } from '../data/schemas/preferences'
 import { defaultAppearance, defaultMetricVisible, openProfilePreview, sampleName, type ProfilePreview } from '../domain/profile/preview'
 import { profilePaths, profileTitles as titles, type ProfilePath } from '../shell-paths'
+import { MemoryCard } from './MemoryCard'
 import { FastingEditor, PersonalEditor, storageMessage } from './ProfileEditor'
 
 type Appearance = Parameters<ProfilePreview['saveAppearance']>[0]
@@ -297,6 +298,7 @@ export default function ProfileRoute({ path, applyAppearance, ...navigation }: N
             <>
               <ProfileHome profile={profile} navigate={navigation.navigate}/>
               <GoalCard store={store}/>
+              <MemoryCard applyAppearance={applyAppearance}/>
             </>
           )}
           {path === profilePaths.personal && <PersonalForm store={store} {...navigation}/>}

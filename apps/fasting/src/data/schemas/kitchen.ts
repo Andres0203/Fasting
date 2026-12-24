@@ -13,6 +13,9 @@ export const satieties = ['hungry', 'right', 'full'] as const
 /** What a verdict is about: an inferred taste, an observed habit or a proposed recipe. */
 export const subjects = ['like', 'dislike', 'frequent', 'dish', 'recipe', 'avoid'] as const
 
+export const learningAreas = ['cooking', 'routines', 'digestion', 'appetite'] as const
+export type LearningArea = typeof learningAreas[number]
+
 const name = z.string().trim().min(1).max(80)
 const quantity = z.string().max(40)
 const list = z.string().max(1000)
@@ -36,7 +39,8 @@ export const kitchenRecordSchema = z.discriminatedUnion('kind', [
     ...common, kind: z.literal('verdict'), subject: z.enum(subjects), name: z.string().min(1).max(120),
     answer: z.enum(['confirmed', 'rejected']),
   }),
-  z.strictObject({ ...common, kind: z.literal('learning'), enabled: z.boolean() }),
+  // `off` lists the areas switched off on their own; records written before it have none.
+  z.strictObject({ ...common, kind: z.literal('learning'), enabled: z.boolean(), off: z.array(z.enum(learningAreas)).max(4).optional() }),
   // A suggested recipe the person chose to keep.
   z.strictObject({ ...common, kind: z.literal('recipe'), recipe: recipeSchema }),
   // A plan is not what was eaten: `eaten` only marks that the person recorded it as a meal.

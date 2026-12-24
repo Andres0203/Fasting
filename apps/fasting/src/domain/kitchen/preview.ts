@@ -1,10 +1,11 @@
 import { openDatabase } from '../../data/databases/open'
 import { DomainError } from '../../data/errors/domain-error'
 import { storageError } from '../../data/errors/storage-error'
-import { kitchenRecordSchema, learningId, tastesId, type KitchenInput, type KitchenRecord, type Subject } from '../../data/schemas/kitchen'
+import { kitchenRecordSchema, learningId, tastesId, type KitchenInput, type KitchenRecord, type LearningArea, type Subject } from '../../data/schemas/kitchen'
 import { nextRevision, validate } from '../../data/schemas/primitives'
 import { emptyCount, merge } from '../backup/records'
 import { plain } from '../journal/known-meals'
+import { learningState } from '../learning/areas'
 
 // Its own store, so the records already on the device are not migrated.
 export const kitchenPreviewDatabase = {
@@ -65,9 +66,13 @@ export async function openKitchenPreview(now: () => number = Date.now) {
       const row = await table.get(tastesId)
       await write(input, row === undefined ? null : validate(kitchenRecordSchema, row))
     }),
-    setLearning: (enabled: boolean) => run('rw', async () => {
+    /** The general switch, or one area of it; the rest stays as it was. */
+    setLearning: (enabled: boolean, area?: LearningArea) => run('rw', async () => {
       const row = await table.get(learningId)
-      await write({ kind: 'learning', enabled }, row === undefined ? null : validate(kitchenRecordSchema, row))
+      const previous = row === undefined ? null : validate(kitchenRecordSchema, row)
+      const before = learningState(previous ? [previous] : [])
+      const off = area ? before.off.filter(value => value !== area).concat(enabled ? [] : [area]) : before.off
+      await write({ kind: 'learning', enabled: area ? before.enabled : enabled, off }, previous)
     }),
     /** One answer per thing: a new one replaces the previous. */
     answer: (subject: Subject, name: string, answer: 'confirmed' | 'rejected') => run('rw', async () => {
