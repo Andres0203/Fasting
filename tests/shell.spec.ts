@@ -23,7 +23,7 @@ for (const width of [320, 375, 390, 430]) {
       await link.click()
       await expect(nav.locator('a[aria-current="page"]')).toHaveText(name)
       await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
-      if (name === 'Perfil') await expect(page.getByRole('button', { name: 'Abrir perfil de ejemplo' })).toBeVisible()
+      if (name === 'Perfil') await expect(page.getByRole('button', { name: 'Crear mi perfil' })).toBeVisible()
       else if (name === 'Hoy') await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
       else if (name === 'Progreso') await expect(page.getByRole('heading', { name: 'Medidas' })).toBeVisible()
       else if (name === 'Bienestar') await expect(page.getByRole('heading', { name: 'Digestión' })).toBeVisible()

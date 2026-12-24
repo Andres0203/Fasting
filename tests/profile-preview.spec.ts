@@ -4,7 +4,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 async function sample(page: Page) {
   await page.goto('/perfil')
-  await page.getByRole('button', { name: 'Abrir perfil de ejemplo' }).click()
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
   // The empty state shares the heading, so wait for a link that needs the stored profile.
   await expect(page.getByRole('link', { name: 'Datos personales' })).toBeVisible()
 }

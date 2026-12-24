@@ -75,3 +75,6 @@ Servidor y pantalla listos; falta que el propietario cargue credenciales y lo de
 
 ## Copia de seguridad de registros — integrado (PR #26)
 Exportar y restaurar desde Perfil: [registro](docs/tasks/2.5-copia-seguridad.md). NO-GO productivo vigente.
+
+## Perfil real en el dispositivo — en revisión
+Uso de datos reales del propietario autorizado, solo en su dispositivo: [registro](docs/tasks/2.6-perfil-real.md).

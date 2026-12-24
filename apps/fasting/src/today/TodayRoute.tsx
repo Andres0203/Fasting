@@ -417,7 +417,6 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
   const ready = state !== null && preference !== undefined
   return (
     <>
-      <p className="text-muted">Muestra local. Usa solo datos ficticios.</p>
       {error && <p role="alert">{error}</p>}
       {profileError && <p role="alert">No se pudo leer la configuración del perfil.</p>}
       <p role="status">{notice}</p>

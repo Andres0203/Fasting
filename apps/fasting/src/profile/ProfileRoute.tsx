@@ -4,7 +4,7 @@ import type { PendingChanges } from '../changes/pending-changes'
 import type { MetricKey } from '../data/schemas/enums'
 import type { Profile } from '../data/schemas/health'
 import type { AppearancePreference } from '../data/schemas/preferences'
-import { defaultAppearance, defaultMetricVisible, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
+import { defaultAppearance, defaultMetricVisible, openProfilePreview, sampleName, type ProfilePreview } from '../domain/profile/preview'
 import { profilePaths, profileTitles as titles, type ProfilePath } from '../shell-paths'
 import { FastingEditor, PersonalEditor, storageMessage } from './ProfileEditor'
 
@@ -21,7 +21,7 @@ function ProfileHome({ profile, navigate }: { profile: Profile; navigate: Naviga
   return (
     <>
       <GlassCard className="space-y-3">
-        <h2>{profile.displayName || 'Perfil de ejemplo'}</h2>
+        <h2>{profile.displayName && profile.displayName !== sampleName ? profile.displayName : 'Tu perfil'}</h2>
         <p>{profile.timezone}</p>
       </GlassCard>
       <GlassCard className="space-y-3">
@@ -40,9 +40,43 @@ function ProfileHome({ profile, navigate }: { profile: Profile; navigate: Naviga
       </GlassCard>
       <GlassCard className="space-y-2">
         <h2>Cuenta y datos</h2>
-        <p>Las conexiones, la IA y el respaldo no están disponibles.</p>
+        <p>Tus datos se guardan solo en este dispositivo. Haz copias de seguridad para no perderlos.
+          Peso y medidas se registran en Progreso.</p>
       </GlassCard>
     </>
+  )
+}
+
+function GoalCard({ store }: { store: ProfilePreview }) {
+  const [value, setValue] = useState<string | null>(null)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    void store.goalKg().then(kg => { if (live) setValue(String(kg ?? '')) }, error => { if (live) setError(storageMessage(error)) })
+    return () => { live = false }
+  }, [store])
+
+  return (
+    <GlassCard className="space-y-3">
+      <h2>Objetivo</h2>
+      <form className="space-y-3" noValidate aria-label="Peso objetivo" onSubmit={event => {
+        event.preventDefault()
+        setNotice('')
+        setError('')
+        const kg = value?.trim() ? Number(value) : null
+        void store.setGoalKg(kg).then(() => setNotice(kg === null ? 'Sin peso objetivo.' : 'Objetivo guardado.'),
+          error => setError(storageMessage(error)))
+      }}>
+        <label className="profile-field">Peso objetivo en kg (opcional)
+          <input type="number" step="any" inputMode="decimal" disabled={value === null} value={value ?? ''}
+            onChange={event => { setValue(event.target.value); setNotice('') }} />
+        </label>
+        <SecondaryButton type="submit" disabled={value === null}>Guardar objetivo</SecondaryButton>
+      </form>
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+    </GlassCard>
   )
 }
 
@@ -234,6 +268,8 @@ export default function ProfileRoute({ path, applyAppearance, ...navigation }: N
     setError('')
     try {
       setProfile(await store.startSample())
+      // Ask the browser not to evict the records when space runs low. Refusal changes nothing.
+      void navigator.storage?.persist?.()
     } catch (error) {
       setError(storageMessage(error))
     } finally {
@@ -243,7 +279,6 @@ export default function ProfileRoute({ path, applyAppearance, ...navigation }: N
 
   return (
     <>
-      <p className="text-muted">Muestra local. Usa solo datos ficticios.</p>
       {error && <p role="alert">{error}</p>}
       {!store && <GlassCard>
         {error ? <SecondaryButton onClick={() => { setError(''); setAttempt(attempt + 1) }}>Volver a intentar</SecondaryButton>
@@ -251,14 +286,19 @@ export default function ProfileRoute({ path, applyAppearance, ...navigation }: N
       </GlassCard>}
       {store && !profile && (
         <GlassCard>
-          <EmptyState title="Perfil de ejemplo" action={<PrimaryButton loading={busy} onClick={() => void start()}>Abrir perfil de ejemplo</PrimaryButton>}>
-            Explora los ajustes con una muestra guardada en este dispositivo.
+          <EmptyState title="Tu perfil" action={<PrimaryButton loading={busy} onClick={() => void start()}>Crear mi perfil</PrimaryButton>}>
+            Se guarda solo en este dispositivo y puedes dejar en blanco lo que quieras.
           </EmptyState>
         </GlassCard>
       )}
       {store && profile && (
         <>
-          {path === profilePaths.home && <ProfileHome profile={profile} navigate={navigation.navigate}/>}
+          {path === profilePaths.home && (
+            <>
+              <ProfileHome profile={profile} navigate={navigation.navigate}/>
+              <GoalCard store={store}/>
+            </>
+          )}
           {path === profilePaths.personal && <PersonalForm store={store} {...navigation}/>}
           {path === profilePaths.fasting && <FastingForm store={store} {...navigation}/>}
           {path === profilePaths.appearance && (
