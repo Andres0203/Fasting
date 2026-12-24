@@ -6,9 +6,11 @@ import type { AppearancePreference } from '../data/schemas/preferences'
 import { backupReminder, lastBackupKey } from '../domain/backup/reminder'
 import { spanLabel } from '../domain/fasting/timer'
 import { daySummary, minutesLabel, periodSummary } from '../domain/journal/summary'
+import { nextMeal } from '../domain/kitchen/plan'
+import { useKitchen } from '../kitchen/useKitchen'
 import { Section } from '../journal/EntryList'
 import { patternDays } from '../domain/journal/patterns'
-import { symptomLabels } from '../journal/forms'
+import { mealLabels, symptomLabels } from '../journal/forms'
 import { dayLabel, PeriodTabs } from '../journal/PeriodTabs'
 import { useDisplay, type ApplyAppearance } from '../journal/useDisplay'
 import { useJournal } from '../journal/useJournal'
@@ -44,6 +46,7 @@ const pencil = <Pencil size={18} strokeWidth={1.7} aria-hidden="true" />
 /** What has been recorded. It only reports; nothing is scored or compared with a target. */
 export function DaySummary({ active, history, now, today, navigate, editFasting, applyAppearance }: Props) {
   const journal = useJournal()
+  const kitchen = useKitchen()
   const display = useDisplay(applyAppearance as ApplyAppearance)
   const [period, setPeriod] = useState(1)
   if (!journal.data || !display) return null
@@ -63,6 +66,7 @@ export function DaySummary({ active, history, now, today, navigate, editFasting,
     const ongoing = active && new Date(Math.max(now, Date.parse(active.startedAt))).toISOString()
     const fasting = active ? `En curso · ${spanLabel(active.startedAt, ongoing!)}`
       : last ? `Completado · ${spanLabel(last.startedAt, last.endedAt!)}` : 'Sin ayuno hoy'
+    const next = nextMeal(kitchen.records ?? [], today)
     const night = entries.find(row => row.kind === 'sleep' && day.isToday(row.at))
     const feelings = [
       ...day.symptoms.map(key => symptomLabels[key]),
@@ -74,6 +78,8 @@ export function DaySummary({ active, history, now, today, navigate, editFasting,
         <Row label="Ayuno" edit={active || history.length > 0 ? button('Editar ayuno de hoy', editFasting) : undefined}>{fasting}</Row>
         <Row label="Comidas registradas" edit={link(shellDestinations[1], 'Editar comidas')}>
           {day.meals === 0 ? 'Sin registros' : day.meals}</Row>
+        {next && <Row label="Próxima comida" edit={link(shellDestinations[1], 'Ver el plan')}>
+          {mealLabels[next.meal]}: {next.description}</Row>}
         {show('calories') && day.kcal && (
           <Row label="Calorías aproximadas">{range(day.kcal.min, day.kcal.max)}
             {day.kcal.meals < day.meals && ` (${day.kcal.meals} de ${day.meals} comidas)`}</Row>

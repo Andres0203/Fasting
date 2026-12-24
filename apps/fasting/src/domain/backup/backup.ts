@@ -1,6 +1,7 @@
 import { backupSchema, encryptedBackupSchema, type Backup } from '../../data/schemas/backup'
 import { openFastingPreview } from '../fasting/preview'
 import { openJournalPreview } from '../journal/preview'
+import { openKitchenPreview } from '../kitchen/preview'
 import { openProfilePreview } from '../profile/preview'
 import { emptyCount } from './records'
 
@@ -25,25 +26,26 @@ async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>) {
 }
 
 async function stores() {
-  const fasting = await openFastingPreview()
+  const opened: { close(): void }[] = []
+  const close = () => { for (const store of opened) store.close() }
+  const keep = <T extends { close(): void }>(store: T) => { opened.push(store); return store }
   try {
-    const journal = await openJournalPreview()
-    try {
-      const profile = await openProfilePreview()
-      return { fasting, journal, profile, close: () => { fasting.close(); journal.close(); profile.close() } }
-    } catch (error) {
-      journal.close()
-      throw error
+    return {
+      fasting: keep(await openFastingPreview()),
+      journal: keep(await openJournalPreview()),
+      profile: keep(await openProfilePreview()),
+      kitchen: keep(await openKitchenPreview()),
+      close,
     }
   } catch (error) {
-    fasting.close()
+    close()
     throw error
   }
 }
 
 /** The text of a backup file. With a password nothing readable leaves the device. */
 export async function createBackup(password: string, now: () => number = Date.now) {
-  const { fasting, journal, profile, close } = await stores()
+  const { fasting, journal, profile, kitchen, close } = await stores()
   let backup: Backup
   try {
     const [fasts, records] = [await fasting.read(), await journal.read()]
@@ -52,6 +54,7 @@ export async function createBackup(password: string, now: () => number = Date.no
       fasting: [...(fasts.active ? [fasts.active] : []), ...fasts.history],
       journal: records.entries,
       profile: await profile.exportData(),
+      kitchen: await kitchen.read(),
       ...(records.hydrationGoalMl === undefined ? {} : { hydrationGoalMl: records.hydrationGoalMl }),
     })
   } finally {
@@ -98,9 +101,10 @@ export async function readBackup(text: string, password: string): Promise<Backup
  * separate databases, so a restore is not atomic across them; repeating it is harmless.
  */
 export async function restoreBackup(backup: Backup, replace: boolean, write: boolean) {
-  const { fasting, journal, profile, close } = await stores()
+  const { fasting, journal, profile, kitchen, close } = await stores()
   try {
     return {
+      kitchen: await kitchen.restore(backup.kitchen ?? [], replace, write),
       profile: backup.profile ? await profile.restore(backup.profile, replace, write) : emptyCount(),
       fasting: await fasting.restore(backup.fasting, replace, write),
       journal: await journal.restore(backup.journal, backup.hydrationGoalMl, replace, write),

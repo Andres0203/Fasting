@@ -374,3 +374,48 @@ test('comida escrita: calcula con IA una vez y después reutiliza lo guardado', 
   await card.getByText('Repetir una comida').click()
   expect(calls).toBe(1)
 })
+
+test('cocina: gustos, plan, compras y despensa, y la próxima comida en Hoy', async ({ page }) => {
+  await page.goto('/comidas')
+  const tabs = page.getByRole('group', { name: 'Secciones de Comidas' })
+  await tabs.getByRole('button', { name: 'Gustos' }).click()
+  const tastes = page.getByRole('region', { name: 'Gustos y alergias' })
+  await tastes.getByLabel('Alergias o intolerancias').fill('maní')
+  await tastes.getByRole('button', { name: 'Guardar gustos' }).click()
+  await expect(tastes.getByText('Gustos guardados.')).toBeVisible()
+
+  await tabs.getByRole('button', { name: 'Plan' }).click()
+  const plan = page.getByRole('region', { name: 'Plan de la semana' })
+  await plan.getByLabel('Qué planeas comer').fill('Arroz con maní')
+  await plan.getByRole('button', { name: 'Añadir al plan' }).click()
+  await expect(plan.getByRole('list', { name: 'Plan: Hoy' })).toContainText('Contiene algo que marcaste: maní.')
+
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Tu día' })).toContainText('Almuerzo: Arroz con maní')
+  await page.getByRole('link', { name: 'Ver el plan' }).click()
+  await tabs.getByRole('button', { name: 'Plan' }).click()
+  await plan.getByRole('button', { name: 'Ya la comí' }).click()
+  await expect(plan.getByRole('list', { name: 'Plan: Hoy' })).toContainText('registrada')
+  await tabs.getByRole('button', { name: 'Diario' }).click()
+  await expect(page.getByRole('list', { name: 'Registros: comida' })).toContainText('Arroz con maní')
+
+  await tabs.getByRole('button', { name: 'Compras' }).click()
+  const shopping = page.getByRole('region', { name: 'Lista de compras' })
+  await shopping.getByLabel('Producto').fill('Huevos')
+  await shopping.getByRole('button', { name: 'Añadir', exact: true }).click()
+  await shopping.getByRole('checkbox').check()
+  await shopping.getByRole('button', { name: /^Guardar lo comprado/ }).click()
+  await expect(shopping.getByText('La lista está vacía.')).toBeVisible()
+  await tabs.getByRole('button', { name: 'Despensa' }).click()
+  const pantry = page.getByRole('region', { name: 'En casa' })
+  await pantry.getByRole('button', { name: 'Se acabó Huevos' }).click()
+  await tabs.getByRole('button', { name: 'Compras' }).click()
+  await expect(shopping.getByRole('list', { name: 'Lista de compras' })).toContainText('Huevos')
+
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  for (const name of ['Diario', 'Plan', 'Despensa', 'Gustos']) {
+    await tabs.getByRole('button', { name }).click()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+  }
+})
