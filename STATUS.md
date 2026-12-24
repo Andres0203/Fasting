@@ -60,3 +60,6 @@ Integración y publicación de la preview sintética autorizadas por el propieta
 
 ## Registros de hidratación, progreso y bienestar — integrado (PR #19)
 Integración y publicación de la preview sintética autorizadas por el propietario, junto con el cronómetro siempre visible: [registro](docs/tasks/2.2-registros.md). Sintético, base aislada `ritmo-preview-journal`; contratos definitivos pendientes. Comidas fuera. NO-GO productivo vigente.
+
+## Hoy compacto e hidratación rediseñada — integrado (PR #20)
+Ajustes pedidos tras la prueba en iPhone, integración y publicación autorizadas por el propietario: [registro](docs/tasks/2.2-registros.md). Meta de hidratación orientativa por defecto. Sintético; NO-GO productivo vigente.
