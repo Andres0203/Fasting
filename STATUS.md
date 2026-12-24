@@ -55,5 +55,5 @@ Siguiente prioridad: validar físicamente el corte existente en iPhone con datos
 ## Validación física — 2026-12-20
 PR #17 integrado en `b8801dcf743b09c62753ecac2b45f8edc05600c1`; preview HTTPS https://andres0203.github.io/Fasting/. Usuario confirma 6/6: apertura de perfil ficticio, edición/guardado, configuración 16:8, tema claro/oscuro, cierre/reapertura y perfil en modo avión. Evidencia reportada por propietario y captura de pantalla Hoy; no certifica recuperación de borradores ni todas las condiciones de suspensión/actualización. Siguiente corte vertical: temporizador e historial de ayuno en Hoy, sintético, reutilizando perfil y persistencia existentes si contratos lo permiten. NO-GO productivo y coordinación definitiva pendientes.
 
-## Hoy: temporizador e historial — en revisión (2026-12-23)
-Corte sintético implementado en rama, pendiente de revisión e integración: [registro](docs/tasks/2.1-hoy-fasting.md). Sesiones en la base aislada `ritmo-preview-fasting`; contrato definitivo de sesiones pendiente antes de datos reales. Validación física en iPhone pendiente. NO-GO productivo vigente.
+## Hoy: temporizador e historial — integrado (PR #18)
+Integración y publicación de la preview sintética autorizadas por el propietario. Incluye corrección, borrado y recuperación de ayunos: [registro](docs/tasks/2.1-hoy-fasting.md). Sesiones en la base aislada `ritmo-preview-fasting`; contrato definitivo de sesiones pendiente antes de datos reales. Validación física en iPhone pendiente. NO-GO productivo vigente.
