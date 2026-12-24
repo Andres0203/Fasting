@@ -58,6 +58,18 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await expect(returned.getByLabel('Inicio del ayuno')).toHaveValue('2030-01-10T17:00')
   await returned.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(history).toContainText('6 h 00 min')
+  await expect(history.getByText('Cambios guardados.')).toBeVisible()
+
+  // Saving without changes just closes the form.
+  await history.getByRole('button', { name: /^Editar ayuno/ }).click()
+  await returned.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(returned.getByLabel('Inicio del ayuno')).toHaveCount(0)
+
+  // A date field changed without any event is still saved.
+  await history.getByRole('button', { name: /^Editar ayuno/ }).click()
+  await returned.getByLabel('Inicio del ayuno').evaluate((input: HTMLInputElement) => { input.value = '2030-01-10T16:00' })
+  await returned.getByRole('button', { name: 'Guardar cambios' }).click()
+  await expect(history).toContainText('7 h 00 min')
 
   await history.getByRole('button', { name: /^Borrar ayuno/ }).click()
   await returned.getByRole('dialog', { name: '¿Borrar este registro?' }).getByRole('button', { name: 'Sí, borrar' }).click()
@@ -143,4 +155,20 @@ test('reflow a 320px con texto al 200% y cronómetro de ancho estable', async ({
     const box = (await page.getByRole('button', { name }).boundingBox())!
     expect(box.height).toBeGreaterThanOrEqual(44)
   }
+})
+
+test('resume el día en Hoy y se actualiza al registrar', async ({ page }) => {
+  await page.goto('/')
+  const summary = page.getByRole('region', { name: 'Tu día' })
+  await expect(summary).toContainText('Sin ayuno hoy')
+  await expect(summary).toContainText('0 ml')
+  await page.getByRole('button', { name: '+250 ml' }).click()
+  await expect(summary).toContainText('250 ml')
+  await page.getByRole('combobox', { name: 'Duración orientativa' }).selectOption('720')
+  await page.getByRole('button', { name: 'Iniciar ayuno' }).click()
+  await expect(summary).toContainText('En curso · 0 h 00 min')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
 })

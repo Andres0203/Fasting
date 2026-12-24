@@ -123,3 +123,22 @@ it('lee las comidas guardadas antes de tener calorías y rechaza un rango invert
   expect(journalEntrySchema.parse(stored)).toMatchObject({ kcalMin: null, kcalMax: null })
   expect(journalEntrySchema.safeParse({ ...stored, kcalMin: 300, kcalMax: 100 }).success).toBe(false)
 })
+
+it('resume el día sin mezclar otros días ni puntuar lo registrado', async () => {
+  const { daySummary } = await import('../apps/fasting/src/domain/journal/summary')
+  const at = new Date(2030, 0, 10, 12).toISOString()
+  const before = new Date(2030, 0, 9, 12).toISOString()
+  const rows = [
+    { kind: 'meal', at, kcalMin: 300, kcalMax: 400 },
+    { kind: 'meal', at, kcalMin: null, kcalMax: null },
+    { kind: 'meal', at: before, kcalMin: 900, kcalMax: 900 },
+    { kind: 'beverage', at, volumeMl: 250 },
+    { kind: 'digestion', at, symptoms: ['none'] },
+    { kind: 'digestion', at, symptoms: ['gas'] },
+    { kind: 'mood', at, hunger: 4, anxiety: null },
+  ] as unknown as Parameters<typeof daySummary>[0]
+  expect(daySummary(rows, '2030-01-10')).toMatchObject({
+    meals: 2, kcal: { min: 300, max: 400, meals: 1 }, drinksMl: 250, symptoms: ['gas'], hunger: 4, anxiety: null,
+  })
+  expect(daySummary([], '2030-01-10')).toMatchObject({ meals: 0, kcal: null, drinksMl: 0, symptoms: [] })
+})

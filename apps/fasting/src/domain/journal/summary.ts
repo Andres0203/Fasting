@@ -1,4 +1,4 @@
-import type { EntryOf } from '../../data/schemas/journal'
+import type { EntryOf, JournalEntry } from '../../data/schemas/journal'
 import { toLocalInput } from '../fasting/timer'
 
 /**
@@ -41,5 +41,29 @@ export function weightSummary(entries: readonly EntryOf<'weight'>[]) {
     average: week.reduce((sum, row) => sum + row.value, 0) / week.length,
     count: week.length,
     change: entries.length > 1 ? latest.value - entries[entries.length - 1].value : null,
+  }
+}
+
+/** Plain totals of one local day. A meal with only one end of the range counts it as both. */
+export function daySummary(entries: readonly JournalEntry[], day: string) {
+  const isToday = (instant: string) => localDay(instant) === day
+  const rows = entries.filter(row => isToday(row.at))
+  const meals = rows.filter(row => row.kind === 'meal')
+  const estimated = meals.filter(row => row.kcalMin !== null || row.kcalMax !== null)
+  const symptoms = [...new Set(rows.flatMap(row => row.kind === 'digestion' ? row.symptoms : []))]
+  // Latest value noted today of each scale.
+  const moods = rows.filter(row => row.kind === 'mood').sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  return {
+    isToday,
+    meals: meals.length,
+    kcal: estimated.length === 0 ? null : {
+      min: estimated.reduce((sum, row) => sum + (row.kcalMin ?? row.kcalMax!), 0),
+      max: estimated.reduce((sum, row) => sum + (row.kcalMax ?? row.kcalMin!), 0),
+      meals: estimated.length,
+    },
+    drinksMl: rows.reduce((sum, row) => sum + (row.kind === 'beverage' ? row.volumeMl : 0), 0),
+    symptoms: symptoms.length > 1 ? symptoms.filter(key => key !== 'none') : symptoms,
+    hunger: moods.find(row => row.hunger !== null)?.hunger ?? null,
+    anxiety: moods.find(row => row.anxiety !== null)?.anxiety ?? null,
   }
 }
