@@ -11,6 +11,8 @@ import { clockLabel, fastingProgress, fromLocalInput, spanLabel, timesProblem, t
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
 import { ConfirmDialog } from '../journal/EntryList'
+import { localDay } from '../domain/journal/summary'
+import { DaySummary } from './DaySummary'
 import { profilePaths } from '../shell-paths'
 
 type Props = {
@@ -18,7 +20,8 @@ type Props = {
   navigate: MouseEventHandler<HTMLAnchorElement>
   applyAppearance: (value: Pick<AppearancePreference, 'theme' | 'motion' | 'transparency'>) => void
 }
-type Write = (operation: (store: FastingPreview) => Promise<unknown>, done: string, finished?: string) => Promise<boolean>
+type Write = (operation: (store: FastingPreview) => Promise<unknown>, done: string, finished?: string,
+  failed?: (reason: string) => void) => Promise<boolean>
 
 const dateTime = new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 const formatInstant = (value: string | Date) => dateTime.format(new Date(value))
@@ -82,10 +85,11 @@ type Editing = {
 }
 
 /** The single time correction form. Every change is kept as a local draft until saved or discarded. */
-function TimesEditor({ draft, session, others, busy, write, register, editing }: {
+function TimesEditor({ draft, session, others, busy, write, register, editing, saved }: {
   draft: FastDraft; session: FastSession; others: FastSession[]
-  busy: boolean; write: Write; register: Props['register']; editing: Editing
+  busy: boolean; write: Write; register: Props['register']; editing: Editing; saved?: () => void
 }) {
+  const form = useRef<HTMLFormElement>(null)
   const [problem, setProblem] = useState('')
   const { kind } = draft
   const original = { start: toLocalInput(session.startedAt), end: session.endedAt ? toLocalInput(session.endedAt) : '' }
@@ -93,15 +97,22 @@ function TimesEditor({ draft, session, others, busy, write, register, editing }:
   const max = toLocalInput(new Date().toISOString())
 
   async function save() {
-    const start = fromLocalInput(draft.start, session.startedAt)
-    const end = kind === 'start' ? null : fromLocalInput(draft.end, session.endedAt)
+    // What the controls show wins: a phone may change a date field without reporting it.
+    const shown = (name: 'start' | 'end') =>
+      (form.current?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? draft[name]
+    const times = { start: shown('start'), end: shown('end') }
+    if (kind !== 'finish' && times.start === original.start && times.end === original.end) return editing.close()
+    const start = fromLocalInput(times.start, session.startedAt)
+    const end = kind === 'start' ? null : fromLocalInput(times.end, session.endedAt)
     const found = timesProblem(start, end, Date.now(), others)
     setProblem(found ?? '')
     if (found) return false
     const { id, revision } = session
-    return write(store => kind === 'start' ? store.correctStart(id, revision, start)
+    const done = await write(store => kind === 'start' ? store.correctStart(id, revision, start)
       : kind === 'finish' ? store.finish(id, revision, end!)
-        : store.correct(id, revision, start, end!), editorText[kind].done)
+        : store.correct(id, revision, start, end!), editorText[kind].done, undefined, setProblem)
+    if (done) saved?.()
+    return done
   }
 
   const actions = useRef({ save, discard: editing.close })
@@ -117,13 +128,13 @@ function TimesEditor({ draft, session, others, busy, write, register, editing }:
 
   const field = (name: 'start' | 'end', label: string) => (
     <label className="profile-field">{label}
-      <input type="datetime-local" value={draft[name]} max={max}
+      <input type="datetime-local" name={name} value={draft[name]} max={max}
         onChange={event => { setProblem(''); editing.change({ ...draft, [name]: event.target.value }) }} />
     </label>
   )
 
   return (
-    <form className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void save() }}>
+    <form ref={form} className="space-y-3" noValidate onSubmit={event => { event.preventDefault(); void save() }}>
       <fieldset className="space-y-3" disabled={busy}>
         {kind !== 'finish' && field('start', 'Inicio del ayuno')}
         {kind !== 'start' && field('end', 'Final del ayuno')}
@@ -132,7 +143,7 @@ function TimesEditor({ draft, session, others, busy, write, register, editing }:
           {editing.stored ? 'Borrador guardado en este dispositivo. Falta aplicar el cambio.' : 'Guardando borrador…'}
         </p>}
         <div className="flex flex-wrap gap-2">
-          <PrimaryButton type="submit" disabled={!dirty}>{editorText[kind].save}</PrimaryButton>
+          <PrimaryButton type="submit">{editorText[kind].save}</PrimaryButton>
           <SecondaryButton onClick={() => void editing.close()}>Descartar corrección</SecondaryButton>
         </div>
       </fieldset>
@@ -252,6 +263,7 @@ function History({ rows, active, busy, write, register, editing }: {
 }) {
   const [count, setCount] = useState(10)
   const [deleting, setDeleting] = useState<FastSession | null>(null)
+  const [updated, setUpdated] = useState<string | null>(null)
   // A recovered correction must be visible even if its record is further down.
   const shown = Math.max(count, rows.findIndex(row => row.id === editing.draft?.sessionId) + 1)
   return (
@@ -265,14 +277,16 @@ function History({ rows, active, busy, write, register, editing }: {
                 <p className="font-medium">{spanLabel(row.startedAt, row.endedAt!)}</p>
                 <p>{formatInstant(row.startedAt)} → {formatInstant(row.endedAt!)}</p>
                 <p className="text-muted">Orientativo: {durationLabel(row.targetMinutes)}</p>
+                {updated === row.id && editing.draft === null && <p role="status">Cambios guardados.</p>}
               </div>
               {editing.draft?.sessionId === row.id ? (
                 <TimesEditor draft={editing.draft} session={row} busy={busy} write={write} register={register} editing={editing}
+                  saved={() => setUpdated(row.id)}
                   others={[...rows.filter(other => other.id !== row.id), ...(active ? [active] : [])]} />
               ) : (
                 <div className="flex flex-wrap gap-2">
                   <SecondaryButton disabled={busy || editing.draft !== null} aria-label={`Editar ayuno del ${formatInstant(row.startedAt)}`}
-                    onClick={() => editing.open('record', row)}>Editar</SecondaryButton>
+                    onClick={() => { setUpdated(null); editing.open('record', row) }}>Editar</SecondaryButton>
                   <SecondaryButton disabled={busy} aria-label={`Borrar ayuno del ${formatInstant(row.startedAt)}`}
                     onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
                 </div>
@@ -291,6 +305,12 @@ function History({ rows, active, busy, write, register, editing }: {
         }} />}
     </GlassCard>
   )
+}
+
+/** Keeps the ongoing time and the day itself current without redrawing the rest of the screen. */
+function TodaySummary(props: Omit<Parameters<typeof DaySummary>[0], 'now' | 'today'>) {
+  const now = useNow()
+  return <DaySummary {...props} now={now} today={localDay(new Date(now).toISOString())} />
 }
 
 export default function TodayRoute({ register, navigate, applyAppearance, children }: Props & { children?: ReactNode }) {
@@ -349,7 +369,7 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
     }
   }, [applyAppearance, attempt])
 
-  const write: Write = async (operation, done, justFinished) => {
+  const write: Write = async (operation, done, justFinished, failed) => {
     if (!store || busyRef.current) return false
     busyRef.current = true
     setBusy(true)
@@ -366,7 +386,8 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
     } catch (error) {
       failure ||= message(error)
     }
-    setError(failure)
+    if (failure && failed) failed(failure)
+    else setError(failure)
     if (!failure) {
       setNotice(done)
       setFinished(justFinished ?? null)
@@ -391,7 +412,9 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
     )
   }
   const editing: Editing = {
-    draft: state?.draft ?? null,
+    // A draft whose record no longer exists would leave every «Editar» disabled.
+    draft: state?.draft && [state.active, ...state.history].some(row => row?.id === state.draft!.sessionId)
+      ? state.draft : null,
     stored: !storing,
     change: persist,
     open(kind, session) {
@@ -434,6 +457,7 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
             ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
                 busy={busy} write={write} register={register} editing={editing} />
             : <IdleFast preference={preference} busy={busy} write={write} navigate={navigate} />}
+          <TodaySummary active={state.active} history={state.history} applyAppearance={applyAppearance} />
           {children}
           <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing} />
         </>

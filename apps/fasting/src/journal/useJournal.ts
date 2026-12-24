@@ -12,6 +12,9 @@ export function journalMessage(error: unknown) {
   return 'El almacenamiento local no está disponible. Vuelve a intentarlo.'
 }
 
+// Cards on the same screen keep separate copies; each reloads when another one writes.
+const changed = 'ritmo-journal-changed'
+
 export function useJournal() {
   const [store, setStore] = useState<JournalPreview | null>(null)
   const [data, setData] = useState<JournalData | null>(null)
@@ -40,8 +43,15 @@ export function useJournal() {
       setStore(value)
       await refresh()
     }).catch(error => { if (live) setError(journalMessage(error)) })
+    const reload = () => { if (opened) void refresh() }
     document.addEventListener('visibilitychange', visible)
-    return () => { live = false; document.removeEventListener('visibilitychange', visible); opened?.close() }
+    window.addEventListener(changed, reload)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', visible)
+      window.removeEventListener(changed, reload)
+      opened?.close()
+    }
   }, [])
 
   async function write(operation: (store: JournalPreview) => Promise<unknown>, done: string) {
@@ -62,7 +72,10 @@ export function useJournal() {
       failure ||= journalMessage(error)
     }
     setError(failure)
-    if (!failure) setNotice(done)
+    if (!failure) {
+      setNotice(done)
+      window.dispatchEvent(new Event(changed))
+    }
     setBusy(false)
     busyRef.current = false
     return !failure
