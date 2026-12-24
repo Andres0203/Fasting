@@ -1,7 +1,7 @@
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { JournalEntry } from '../data/schemas/journal'
 import type { Subject } from '../data/schemas/kitchen'
-import { culinaryMemory, habitDays } from '../domain/learning/culinary'
+import { culinaryMemory, habitDays, habitThreshold, tasteThreshold } from '../domain/learning/culinary'
 import { Section } from '../journal/EntryList'
 import { mealLabels } from '../journal/forms'
 import type { Kitchen } from './useKitchen'
@@ -17,7 +17,6 @@ export function Learned({ kitchen, entries, today }: { kitchen: Kitchen; entries
   const verdicts = records.filter(row => row.kind === 'verdict')
   const answer = (subject: Subject, name: string, value: 'confirmed' | 'rejected') =>
     void kitchen.write(store => store.answer(subject, name, value))
-  const nothing = !memory.hypotheses.length && !memory.ingredients.length && !memory.dishes.length
   return (
     <section className="space-y-3" aria-labelledby="learned-heading">
       <h3 id="learned-heading">Lo que Ritmo ha observado</h3>
@@ -29,7 +28,16 @@ export function Learned({ kitchen, entries, today }: { kitchen: Kitchen; entries
       {!memory.enabled ? <p>Apagado: no se observa nada ni se envía nada aprendido. Tus registros siguen guardados.</p> : (
         <>
           <p className="text-muted">Se calcula en tu teléfono. Solo al pedir recetas se envía la parte que sirve para eso.</p>
-          {nothing && <p>Aún no hay suficientes datos. Aparecerá lo que se repita en tus comidas y en las recetas que valores.</p>}
+          {memory.ingredients.length + memory.dishes.length === 0 && (
+            <p>{memory.progress.mealDays < habitThreshold
+              ? `Faltan datos para ver lo que se repite: llevas ${memory.progress.mealDays} de ${habitThreshold} días con comidas.`
+              : 'Todavía nada se repite en tres días distintos.'}</p>
+          )}
+          {memory.hypotheses.length === 0 && (
+            <p>{memory.progress.ratedRecipes < tasteThreshold
+              ? `Faltan datos para preguntarte por tus gustos: llevas ${memory.progress.ratedRecipes} de ${tasteThreshold} recetas valoradas.`
+              : 'No hay gustos por confirmar: se pregunta cuando un ingrediente coincide en dos recetas valoradas igual.'}</p>
+          )}
           {memory.hypotheses.length > 0 && (
             <ul className="blocks" aria-label="Por confirmar">
               {memory.hypotheses.map(row => (

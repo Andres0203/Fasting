@@ -96,6 +96,11 @@ export function culinaryMemory(entries: readonly JournalEntry[], records: readon
 
   return {
     enabled,
+    /** How much there is of what each kind of observation needs. */
+    progress: {
+      mealDays: new Set(meals.map(meal => localDay(meal.at))).size,
+      ratedRecipes: rated.filter(dish => dish.rating !== 'changes').length,
+    },
     ingredients,
     dishes,
     hypotheses,

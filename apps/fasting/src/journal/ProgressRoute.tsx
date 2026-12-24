@@ -2,6 +2,7 @@ import { GlassCard } from '../../../../packages/shared-ui/components'
 import { weightSummary } from '../domain/journal/summary'
 import { EntryList } from './EntryList'
 import { measureForm, measureLabels, weightForm } from './forms'
+import { Routines } from './Routines'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
 import { WeightChart } from './WeightChart'
@@ -49,6 +50,7 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
               empty="Sin registros de medidas."
               summarize={row => <p className="font-medium">{measureLabels[row.type]}{show && ` · ${kg.format(row.value)} cm`}</p>} />
           </GlassCard>
+          <Routines entries={data.entries} visible={visible} />
         </>
       ) : !journal.error && <GlassCard><p>Abriendo tus registros…</p></GlassCard>}
     </>
