@@ -116,3 +116,19 @@ it('estima una comida escrita enviando solo nombre y porción', async () => {
   expect(sent.input[0].content).toEqual([{ type: 'input_text', text: '{"description":"Arepa con queso","portion":"1 unidad"}' }])
   expect(sent.store).toBe(false)
 })
+
+it('propone recetas solo con datos de cocina y rechaza otros campos', async () => {
+  env.MONTHLY_BUDGET_USD = '1'
+  const input = { meal: 'lunch', extras: false, pantry: ['arroz'], diet: null, likes: '', dislikes: '', allergies: 'maní', excluded: '' }
+  const output = { recipes: [{ title: 'Arroz', servings: 2, minutes: 20, ingredients: [{ name: 'arroz', quantity: '1 taza', atHome: true }],
+    steps: ['Cocinar.'], kcalMin: 200, kcalMax: 260 }], note: '' }
+  const post = (body: unknown) => worker.fetch(new Request('https://ai.test/recipes', {
+    method: 'POST', headers: { Origin: origin, Authorization: `Bearer ${code}` }, body: JSON.stringify(body),
+  }), env)
+  expect((await post({ ...input, weight: 70 })).status).toBe(400)
+  provider.mockResolvedValueOnce(completed(output))
+  const response = await post(input)
+  expect([response.status, await response.json()]).toEqual([200, output])
+  const sent = JSON.parse(String((provider.mock.calls[0] as [string, RequestInit])[1].body))
+  expect(sent).toMatchObject({ store: false, max_output_tokens: 5000, text: { format: { name: 'recipes' } } })
+})

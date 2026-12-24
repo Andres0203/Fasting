@@ -90,3 +90,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Cocina básica — integrada (PR #31)
 [Registro](docs/tasks/3.0-cocina-basica.md).
+
+## Recetas con IA — integradas (PR #32)
+[Registro](docs/tasks/3.1-recetas-ia.md). El servidor debe publicarse de nuevo.

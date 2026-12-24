@@ -1,5 +1,6 @@
 import { mealAnalysisSchema, type AnalysisRequest, type EstimateRequest } from '../data/schemas/meal-analysis'
 import { patternsSchema, type PatternsRequest } from '../data/schemas/patterns'
+import { recipesSchema, type RecipesRequest } from '../data/schemas/recipes'
 
 // Server address and access code live on this device only; the provider key never does.
 const key = 'ritmo-camera'
@@ -80,4 +81,10 @@ export async function estimateMeal(config: CameraConfig, request: EstimateReques
   const estimate = mealAnalysisSchema.safeParse(await send(config, '/estimate', request))
   if (!estimate.success) throw new Error(messages.incomplete)
   return estimate.data
+}
+
+export async function suggestRecipes(config: CameraConfig, request: RecipesRequest) {
+  const recipes = recipesSchema.safeParse(await send(config, '/recipes', request))
+  if (!recipes.success) throw new Error(messages.incomplete)
+  return recipes.data
 }

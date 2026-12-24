@@ -370,3 +370,5 @@ fieldset { min-width: 0; }
 
 /* Five sections in one row on a phone; they still wrap with enlarged text. */
 .period-tabs[aria-label="Secciones de Comidas"] button { font-size: .8125rem; padding-inline: .375rem; }
+
+.recipe-steps { list-style: decimal; padding-inline-start: 1.25rem; }

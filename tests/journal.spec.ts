@@ -419,3 +419,53 @@ test('cocina: gustos, plan, compras y despensa, y la próxima comida en Hoy', as
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   }
 })
+
+test('recetas: confirma el envío, avisa alergias, guarda, pasa a compras y al plan', async ({ page }) => {
+  const sent: Record<string, unknown>[] = []
+  await page.route('https://ai.example.test/recipes', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ headers, json: { recipes: [{ title: 'Arroz con huevo', servings: 2, minutes: 20,
+      ingredients: [{ name: 'Arroz', quantity: '1 taza', atHome: true }, { name: 'Salsa de maní', quantity: '1 cucharada', atHome: false }],
+      steps: ['Cocina el arroz.', 'Añade el huevo.'], kcalMin: 300, kcalMax: 380 }], note: '' } })
+  })
+  await page.addInitScript(() => localStorage.setItem('ritmo-camera',
+    JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' })))
+  await page.goto('/comidas')
+  const tabs = page.getByRole('group', { name: 'Secciones de Comidas' })
+  await tabs.getByRole('button', { name: 'Gustos' }).click()
+  const tastes = page.getByRole('region', { name: 'Gustos y alergias' })
+  await tastes.getByLabel('Alergias o intolerancias').fill('maní')
+  await tastes.getByRole('button', { name: 'Guardar gustos' }).click()
+  await expect(tastes.getByText('Gustos guardados.')).toBeVisible()
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  const card = page.getByRole('region', { name: 'Recetas' })
+  await card.getByRole('button', { name: 'Proponer recetas' }).click()
+  expect(sent).toHaveLength(0)
+  await card.getByRole('button', { name: 'Enviar y proponer' }).click()
+  const proposals = card.getByRole('list', { name: 'Propuestas' })
+  await expect(proposals).toContainText('Cuidado: menciona algo que marcaste: maní.')
+  expect(sent[0]).toMatchObject({ allergies: 'maní', extras: true, pantry: [] })
+  await proposals.getByRole('button', { name: 'Lo que falta a la lista' }).click()
+  await expect(card.getByText('Lo que falta quedó en la lista de compras.')).toBeVisible()
+  await proposals.getByRole('button', { name: 'Guardar receta' }).click()
+  const kept = card.getByRole('list', { name: 'Recetas guardadas' })
+  await expect(kept).toContainText('Arroz con huevo')
+  await kept.getByText('Añadir al plan').click()
+  await kept.getByRole('button', { name: 'Poner en el plan' }).click()
+  await expect(kept.getByText('Añadida al plan.')).toBeVisible()
+
+  await page.reload()
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  await expect(kept).toContainText('Arroz con huevo')
+  expect(sent).toHaveLength(1)
+  await tabs.getByRole('button', { name: 'Plan' }).click()
+  await page.getByRole('button', { name: 'Ya la comí' }).click()
+  await tabs.getByRole('button', { name: 'Diario' }).click()
+  await expect(page.getByRole('list', { name: 'Registros: comida' })).toContainText('300–380 kcal')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  await tabs.getByRole('button', { name: 'Recetas' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
