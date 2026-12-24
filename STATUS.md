@@ -79,5 +79,5 @@ Exportar y restaurar desde Perfil: [registro](docs/tasks/2.5-copia-seguridad.md)
 ## Perfil real en el dispositivo — integrado (PR #27)
 Uso de datos reales del propietario autorizado, solo en su dispositivo: [registro](docs/tasks/2.6-perfil-real.md).
 
-## Resumen del día y edición del historial — en revisión
+## Resumen del día y edición del historial — integrado (PR #28)
 [Registro](docs/tasks/2.7-resumen-dia.md). Pendiente confirmar la edición en iPhone.
