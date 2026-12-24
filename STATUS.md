@@ -100,5 +100,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Aislamiento entre instalaciones — integrado (PR #34)
 [Auditoría](docs/tasks/3.3-aislamiento-ia.md). Corrige mezcla al restaurar, avisos perdidos y respuestas atrasadas. Servidor publicado de nuevo.
 
-## Aprendizaje personal B01–B02 — en revisión
-[Registro](docs/tasks/4.0-aprendizaje.md). Requiere publicar de nuevo el servidor. B03 (patrones) es lo siguiente.
+## Aprendizaje personal B01–B02 — integrado (PR #35)
+[Registro](docs/tasks/4.0-aprendizaje.md). Servidor publicado de nuevo. B03 (patrones) es lo siguiente.
