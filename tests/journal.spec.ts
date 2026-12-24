@@ -469,3 +469,39 @@ test('recetas: confirma el envío, avisa alergias, guarda, pasa a compras y al p
   await tabs.getByRole('button', { name: 'Recetas' }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('recordatorios: activar, ver las horas, probar y desactivar', async ({ page }) => {
+  const calls: { path: string; body: Record<string, unknown> }[] = []
+  await page.route('https://ai.example.test/push/*', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    calls.push({ path: new URL(route.request().url()).pathname, body: route.request().postDataJSON() })
+    return route.fulfill({ headers, json: { ok: true, key: 'BA' } })
+  })
+  // The test browser has no push service, so the phone's side is simulated.
+  await page.addInitScript(() => {
+    localStorage.setItem('ritmo-camera', JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' }))
+    let current: unknown = null
+    Notification.requestPermission = async () => 'granted'
+    PushManager.prototype.getSubscription = async () => current as PushSubscription | null
+    PushManager.prototype.subscribe = async () => (current = {
+      endpoint: 'https://web.push.apple.com/prueba', unsubscribe: async () => { current = null; return true },
+    }) as PushSubscription
+  })
+  await page.goto('/perfil')
+  const card = page.getByRole('region', { name: 'Recordatorios' })
+  await card.getByLabel('Tomar agua').check()
+  await expect(card).toContainText('7 avisos al día: 08:00, 10:00')
+  await card.getByRole('button', { name: 'Activar avisos' }).click()
+  await expect(card.getByText('Avisos guardados.')).toBeVisible()
+  expect(calls.map(call => call.path)).toEqual(['/push/key', '/push/sync'])
+  expect(calls[1].body).toMatchObject({ endpoint: 'https://web.push.apple.com/prueba', fastEnd: null })
+  await card.getByRole('button', { name: 'Enviar prueba' }).click()
+  await expect(card.getByText('Aviso de prueba enviado.')).toBeVisible()
+  await card.getByRole('button', { name: 'Desactivar' }).click()
+  await expect(card.getByText('Avisos desactivados.')).toBeVisible()
+  expect(calls.at(-1)!.path).toBe('/push/off')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
