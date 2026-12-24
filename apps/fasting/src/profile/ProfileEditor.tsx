@@ -8,7 +8,7 @@ import { profileSchema } from '../data/schemas/health'
 import { validate } from '../data/schemas/primitives'
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { civilDateInTimezone } from '../domain/profile/civil-age'
-import { defaultFasting, type PreviewEditor } from '../domain/profile/preview'
+import { defaultFasting, type PreviewEditor, sampleName } from '../domain/profile/preview'
 
 type EditorNavigation = {
   register: (changes: PendingChanges | null) => void
@@ -119,7 +119,7 @@ export function PersonalEditor({ model, ...navigation }: EditorNavigation & { mo
   const { profile, recovered } = model
   const source = { ...profile, ...recovered }
   const initial: { name: string; birth: string; age: string; height: string; activity: string; sex: string } = {
-    name: source.displayName ?? '', birth: source.birthDate ?? '', age: String(source.ageYears ?? ''),
+    name: source.displayName === sampleName ? '' : source.displayName ?? '', birth: source.birthDate ?? '', age: String(source.ageYears ?? ''),
     height: String(source.heightCm ?? ''), activity: source.activityLevel ?? '', sex: source.sexForCalculations ?? '',
   }
   const today = civilDateInTimezone(new Date(), profile.timezone)

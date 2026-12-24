@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createBackup, readBackup, restoreBackup } from '../apps/fasting/src/domain/backup/backup'
 import { openFastingPreview } from '../apps/fasting/src/domain/fasting/preview'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
+import { openProfilePreview } from '../apps/fasting/src/domain/profile/preview'
 
 const time = Date.parse('2026-01-10T17:00:00.000Z')
 const at = new Date(time).toISOString()
@@ -80,3 +81,32 @@ it('rechaza archivos ajenos, alterados o con identificadores repetidos', async (
     await expect(readBackup(file, '')).rejects.toMatchObject({ reason: 'format' })
   }
 })
+
+it('recupera el perfil y el objetivo sobre un perfil recién creado, sin pisar uno ya llenado', async () => {
+  let profile = await openProfilePreview()
+  await profile.startSample()
+  const editor = await profile.editor('personal_profile')
+  editor.edit({ displayName: 'Muestra', heightCm: 170, sexForCalculations: 'male' })
+  await editor.save()
+  await profile.setGoalKg(70)
+  await profile.setMetricsHidden(true, null)
+  profile.close()
+  const file = await createBackup('', () => time)
+
+  reset()
+  profile = await openProfilePreview()
+  await profile.startSample()
+  profile.close()
+  const backup = await readBackup(file, '')
+  expect((await restoreBackup(backup, false, false)).profile).toMatchObject({ replaced: 1, added: 2 })
+  await restoreBackup(backup, false, true)
+  profile = await openProfilePreview()
+  expect(await profile.profile()).toMatchObject({ displayName: 'Muestra', heightCm: 170 })
+  expect(await profile.goalKg()).toBe(70)
+  await profile.setGoalKg(65)
+  profile.close()
+  expect((await restoreBackup(backup, false, true)).profile).toMatchObject({ kept: 1, same: 2 })
+  profile = await openProfilePreview()
+  expect(await profile.goalKg()).toBe(65)
+  profile.close()
+}, 30_000)

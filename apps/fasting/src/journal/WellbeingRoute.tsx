@@ -10,7 +10,6 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
   const data = journal.data
   return (
     <>
-      <p className="text-muted">Muestra local. Usa solo datos ficticios.</p>
       {journal.error && <p role="alert">{journal.error}</p>}
       <p role="status">{journal.notice}</p>
       {data ? (

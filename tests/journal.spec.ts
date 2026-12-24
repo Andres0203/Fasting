@@ -89,7 +89,7 @@ test('progreso: peso con tendencia y medidas, ocultables desde el perfil', async
   await expect(measures.getByText('Cintura · 90 cm')).toBeVisible()
 
   await page.goto('/perfil')
-  await page.getByRole('button', { name: 'Abrir perfil de ejemplo' }).click()
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
   await page.getByRole('link', { name: 'Visibilidad de métricas' }).click()
   await page.getByLabel('Peso y medidas').click()
   await expect(page.getByText('Guardado en este dispositivo.')).toBeVisible()
@@ -256,6 +256,15 @@ test('copia de seguridad: descargar, borrar y restaurar desde Perfil', async ({ 
   await meals.getByLabel('Qué comiste').fill('Ajiaco')
   await meals.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(meals.getByRole('listitem')).toContainText('Ajiaco')
+
+  await page.goto('/perfil')
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
+  await page.getByLabel('Peso objetivo en kg (opcional)').fill('70')
+  await page.getByRole('button', { name: 'Guardar objetivo' }).click()
+  await expect(page.getByText('Objetivo guardado.')).toBeVisible()
+  await page.goto('/progreso')
+  await expect(page.getByText('Peso objetivo: 70 kg')).toBeVisible()
+  await expect(page.getByText('datos ficticios')).toHaveCount(0)
 
   await page.goto('/perfil')
   const card = page.getByRole('region', { name: 'Copia de seguridad' })

@@ -84,7 +84,7 @@ test('deshace una finalización y cierra con otra hora un ayuno olvidado', async
 
 test('reutiliza el perfil, permite cancelar y respeta el ayuno desactivado', async ({ page }) => {
   await page.goto('/perfil')
-  await page.getByRole('button', { name: 'Abrir perfil de ejemplo' }).click()
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
   await page.getByRole('link', { name: 'Ayuno y horarios' }).click()
   await page.getByLabel('Modalidad').selectOption('habitual')
   await page.getByLabel('Duración del ayuno').selectOption('720')

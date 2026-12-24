@@ -11,23 +11,24 @@ export type ApplyAppearance = (value: Pick<AppearancePreference, 'theme' | 'moti
  * Also exposes the declared sex, which only selects the hydration reference.
  */
 export function useDisplay(applyAppearance: ApplyAppearance) {
-  const [display, setDisplay] = useState<{ visible: (key: MetricKey) => boolean; sex: 'male' | 'female' | null } | null>(null)
+  const [display, setDisplay] = useState<{ visible: (key: MetricKey) => boolean; sex: 'male' | 'female' | null; goalKg: number | null } | null>(null)
   useEffect(() => {
     let live = true
     let store: ProfilePreview | undefined
     async function refresh() {
       try {
         store ??= await openProfilePreview()
-        const [metrics, appearance, profile] = await Promise.all([store.metrics(), store.appearance(), store.profile()])
+        const [metrics, appearance, profile, goalKg] = await Promise.all([store.metrics(), store.appearance(), store.profile(), store.goalKg()])
         if (!live) return
         applyAppearance(appearance ?? defaultAppearance)
         setDisplay({
           sex: profile?.sexForCalculations ?? null,
+          goalKg,
           visible: (key: MetricKey) => !metrics.general?.metricsHidden
             && (metrics.individual.find(row => row.metricKey === key)?.visible ?? defaultMetricVisible(key)),
         })
       } catch {
-        if (live) setDisplay({ sex: null, visible: () => false })
+        if (live) setDisplay({ sex: null, goalKg: null, visible: () => false })
       } finally {
         if (!live) store?.close()
       }

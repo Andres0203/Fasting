@@ -1,7 +1,21 @@
 import { z } from 'zod'
 import { fastSessionSchema } from './fast-session'
+import { fastingPreferenceSchema } from './fasting'
+import { goalSchema, profileSchema } from './health'
+import { appearancePreferenceSchema, metricVisibilitySchema, preferencesSchema } from './preferences'
 import { journalEntrySchema } from './journal'
 import { utcInstantSchema } from './primitives'
+
+const profileData = z.strictObject({
+  profile: profileSchema.nullable(),
+  fasting: fastingPreferenceSchema.nullable(),
+  goal: goalSchema.nullable(),
+  appearance: appearancePreferenceSchema.nullable(),
+  preferences: preferencesSchema.nullable(),
+  metrics: z.array(metricVisibilitySchema),
+})
+
+export type ProfileData = z.infer<typeof profileData>
 
 // A file the person keeps. Holds records only: no access codes, credentials, drafts or photos.
 export const backupSchema = z.strictObject({
@@ -12,6 +26,8 @@ export const backupSchema = z.strictObject({
   journal: z.array(journalEntrySchema),
   /** Absent: never chosen. null: the goal was turned off. */
   hydrationGoalMl: z.int().min(1).max(10000).nullable().optional(),
+  /** Absent in copies made before the profile was included. */
+  profile: profileData.optional(),
 }).refine(file => [file.fasting, file.journal].every(rows => new Set(rows.map(row => row.id)).size === rows.length))
 
 export type Backup = z.infer<typeof backupSchema>

@@ -1,6 +1,8 @@
 import { backupSchema, encryptedBackupSchema, type Backup } from '../../data/schemas/backup'
 import { openFastingPreview } from '../fasting/preview'
 import { openJournalPreview } from '../journal/preview'
+import { openProfilePreview } from '../profile/preview'
+import { emptyCount } from './records'
 
 export class BackupError extends Error {
   constructor(readonly reason: 'format' | 'password' | 'wrong_password' | 'too_large') { super(reason) }
@@ -26,7 +28,13 @@ async function stores() {
   const fasting = await openFastingPreview()
   try {
     const journal = await openJournalPreview()
-    return { fasting, journal, close: () => { fasting.close(); journal.close() } }
+    try {
+      const profile = await openProfilePreview()
+      return { fasting, journal, profile, close: () => { fasting.close(); journal.close(); profile.close() } }
+    } catch (error) {
+      journal.close()
+      throw error
+    }
   } catch (error) {
     fasting.close()
     throw error
@@ -35,7 +43,7 @@ async function stores() {
 
 /** The text of a backup file. With a password nothing readable leaves the device. */
 export async function createBackup(password: string, now: () => number = Date.now) {
-  const { fasting, journal, close } = await stores()
+  const { fasting, journal, profile, close } = await stores()
   let backup: Backup
   try {
     const [fasts, records] = [await fasting.read(), await journal.read()]
@@ -43,6 +51,7 @@ export async function createBackup(password: string, now: () => number = Date.no
       app: 'ritmo', format: 1, exportedAt: new Date(now()).toISOString(),
       fasting: [...(fasts.active ? [fasts.active] : []), ...fasts.history],
       journal: records.entries,
+      profile: await profile.exportData(),
       ...(records.hydrationGoalMl === undefined ? {} : { hydrationGoalMl: records.hydrationGoalMl }),
     })
   } finally {
@@ -85,13 +94,14 @@ export async function readBackup(text: string, password: string): Promise<Backup
 }
 
 /**
- * With `write` false only counts what would happen. Fasts and the other records live in separate
- * databases: each is restored in one transaction, and repeating a restore is harmless.
+ * With `write` false only counts what would happen. Profile, fasts and the other records live in
+ * separate databases, so a restore is not atomic across them; repeating it is harmless.
  */
 export async function restoreBackup(backup: Backup, replace: boolean, write: boolean) {
-  const { fasting, journal, close } = await stores()
+  const { fasting, journal, profile, close } = await stores()
   try {
     return {
+      profile: backup.profile ? await profile.restore(backup.profile, replace, write) : emptyCount(),
       fasting: await fasting.restore(backup.fasting, replace, write),
       journal: await journal.restore(backup.journal, backup.hydrationGoalMl, replace, write),
     }

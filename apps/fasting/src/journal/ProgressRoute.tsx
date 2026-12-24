@@ -11,7 +11,8 @@ const signed = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1, signDi
 
 export default function ProgressRoute({ applyAppearance }: { applyAppearance: ApplyAppearance }) {
   const journal = useJournal()
-  const visible = useDisplay(applyAppearance)?.visible
+  const display = useDisplay(applyAppearance)
+  const visible = display?.visible
   const data = journal.data
   const weights = data?.entries.filter(row => row.kind === 'weight') ?? []
   const measures = data?.entries.filter(row => row.kind === 'measure') ?? []
@@ -20,7 +21,6 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
 
   return (
     <>
-      <p className="text-muted">Muestra local. Usa solo datos ficticios.</p>
       {journal.error && <p role="alert">{journal.error}</p>}
       <p role="status">{journal.notice}</p>
       {data && visible ? (
@@ -28,6 +28,7 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
           {!show && <p>Cifras de peso y medidas ocultas. Puedes seguir registrando.</p>}
           <GlassCard className="space-y-4" aria-labelledby="weight-heading">
             <h2 id="weight-heading">Peso</h2>
+            {show && display?.goalKg != null && <p>Peso objetivo: {kg.format(display.goalKg)} kg</p>}
             {show && summary && (
               <>
                 <dl className="fast-facts">

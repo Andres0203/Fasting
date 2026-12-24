@@ -12,8 +12,15 @@ import { initialAppearance, initialStreakVisibility, type AppearancePreference }
 import { validate } from '../../data/schemas/primitives'
 import { checkDraftBase } from '../drafts/recovery'
 import { openDraftSession } from '../drafts/session'
+import type { ProfileData } from '../../data/schemas/backup'
+import { emptyCount, sameContent } from '../backup/records'
 
+// The single local profile. The database names and this id predate real use and are kept so
+// nothing already saved on the device is lost.
 const sampleId = '6bfad7ab-3f83-422b-a0f8-4dcbbcd55618'
+const goalId = '0f0b6f3a-7a0e-4a0e-9d0a-2b7d6c1f4e11'
+/** Name given by earlier versions to the untouched sample. */
+export const sampleName = 'Perfil de ejemplo'
 type Key = 'personal_profile' | 'fasting_preferences'
 type Payload<K extends Key> = {
   personal_profile: DraftFor<'personal_profile'>['payload']
@@ -57,7 +64,7 @@ export async function openProfilePreview() {
       if (existing) return existing
       try {
         return await health.profiles.create({
-          id: sampleId, displayName: 'Perfil de ejemplo', timezone: 'America/Bogota', birthDate: null,
+          id: sampleId, displayName: null, timezone: 'America/Bogota', birthDate: null,
           ageYears: null, ageRecordedAt: null, heightCm: null, activityLevel: null, sexForCalculations: null,
         })
       } catch (error) {
@@ -123,8 +130,86 @@ export async function openProfilePreview() {
       }
     }
 
+    const goalRecord = () => optional(health.goals.get(goalId))
+
+    /** Target weight in kg, or null. Stored as the contract's active fat-reduction goal. */
+    async function goalKg() {
+      const goal = await goalRecord()
+      return goal?.status === 'active' ? goal.targetValue : null
+    }
+
+    async function setGoalKg(value: number | null) {
+      const current = await goalRecord()
+      if (value === null) {
+        if (current) await health.goals.update(goalId, current.revision, { status: 'paused' })
+        return
+      }
+      const fields = { status: 'active' as const, type: 'reduce_fat' as const, targetValue: value, targetUnit: 'kg' as const }
+      if (current) await health.goals.update(goalId, current.revision, fields)
+      else await health.goals.create({ id: goalId, profileId: sampleId, priority: 1, targetDate: null, ...fields })
+    }
+
+    async function exportData(): Promise<ProfileData> {
+      return {
+        profile: await profile(),
+        fasting: await optional(health.fastingPreferences.get(sampleId)),
+        goal: await goalRecord(),
+        appearance: await optional(core.appearance.get(sampleId)),
+        preferences: await optional(core.preferences.get(sampleId)),
+        metrics: await core.metricVisibility.byProfile(sampleId),
+      }
+    }
+
+    /** Same rules as the other records: nothing is deleted and local values win unless replacing. */
+    async function restore(data: ProfileData, replace: boolean, write: boolean) {
+      const local = await exportData()
+      const count = emptyCount()
+      const content = ({ id, profileId, metricKey, revision, createdAt, updatedAt, ...fields }: Record<string, unknown>) => fields
+      async function apply<T extends { revision: number }>(existing: T | null | undefined, incoming: T | null,
+        create: (fields: any) => Promise<unknown>, update: (revision: number, fields: any) => Promise<unknown>,
+        keys: Record<string, string>, untouched = false) {
+        if (incoming === null) return
+        const fields = content(incoming as Record<string, unknown>)
+        if (!existing) {
+          count.added++
+          if (write) await create({ ...keys, ...fields })
+        } else if (sameContent(content(existing as Record<string, unknown>), fields)) count.same++
+        else if (!replace && !untouched) count.kept++
+        else {
+          count.replaced++
+          if (write) await update(existing.revision, fields)
+        }
+      }
+      const rows = [data.profile, data.fasting, data.goal, data.appearance, data.preferences, ...data.metrics]
+      if (rows.some(row => row && ('profileId' in row ? row.profileId !== sampleId : false))
+        || (data.profile && data.profile.id !== sampleId) || (data.goal && data.goal.id !== goalId)) {
+        count.rejected = rows.filter(row => row !== null).length
+        return count
+      }
+      const here = local.profile
+      // A profile just created and never filled in does not block restoring the real one.
+      const blank = !!here && here.revision === 1 && [here.birthDate, here.ageYears, here.heightCm,
+        here.activityLevel, here.sexForCalculations].every(value => value === null)
+      await apply(here, data.profile, health.profiles.create, (revision, fields) => health.profiles.update(sampleId, revision, fields),
+        { id: sampleId }, blank)
+      await apply(local.fasting, data.fasting, health.fastingPreferences.create,
+        (revision, fields) => health.fastingPreferences.update(sampleId, revision, fields), { profileId: sampleId })
+      await apply(local.goal, data.goal, health.goals.create,
+        (revision, fields) => health.goals.update(goalId, revision, fields), { id: goalId, profileId: sampleId })
+      await apply(local.appearance, data.appearance, core.appearance.create,
+        (revision, fields) => core.appearance.update(sampleId, revision, fields), { profileId: sampleId })
+      await apply(local.preferences, data.preferences, core.preferences.create,
+        (revision, fields) => core.preferences.update(sampleId, revision, fields), { profileId: sampleId })
+      for (const metric of data.metrics) {
+        await apply(local.metrics.find(row => row.metricKey === metric.metricKey), metric, core.metricVisibility.create,
+          (revision, fields) => core.metricVisibility.update([sampleId, metric.metricKey], revision, fields),
+          { profileId: sampleId, metricKey: metric.metricKey })
+      }
+      return count
+    }
+
     return {
-      profile, startSample, editor,
+      profile, startSample, editor, goalKg, setGoalKg, exportData, restore,
       fasting: () => optional(health.fastingPreferences.get(sampleId)),
       close() { healthConnection.close(); coreConnection.close() },
       appearance: () => optional(core.appearance.get(sampleId)),
