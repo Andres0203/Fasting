@@ -3,7 +3,7 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { EntryOf, JournalInput } from '../apps/fasting/src/data/schemas/journal'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
-import { hydrationTotals, localDay, recommendedGoalMl, weightSummary } from '../apps/fasting/src/domain/journal/summary'
+import { hydrationTotals, lastHourMl, localDay, recommendedGoalMl, weightSummary } from '../apps/fasting/src/domain/journal/summary'
 
 const time = Date.parse('2030-01-10T17:00:00.000Z')
 const at = new Date(time).toISOString()
@@ -50,6 +50,10 @@ it('guarda, edita y borra con revisión, y rechaza registros vacíos o futuros',
     expect((await store.read()).hydrationGoalMl).toBeNull()
     await store.useRecommendedGoal()
     expect((await store.read()).hydrationGoalMl).toBeUndefined()
+    const now = Date.parse('2030-01-10T12:00:00Z')
+    const sip = (at: string, volumeMl: number) => ({ at, volumeMl }) as Parameters<typeof lastHourMl>[0][number]
+    expect(lastHourMl([sip('2030-01-10T11:00:00Z', 500), sip('2030-01-10T11:00:01Z', 300),
+      sip('2030-01-10T12:00:00Z', 500), sip('2030-01-10T12:00:01Z', 900)], now)).toBe(800)
     expect([recommendedGoalMl('male'), recommendedGoalMl('female'), recommendedGoalMl(null)]).toEqual([2000, 1600, 1600])
   } finally {
     store.close()

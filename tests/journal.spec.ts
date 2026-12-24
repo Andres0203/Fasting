@@ -35,6 +35,13 @@ test('hidratación: registro rápido, edición recuperada sin conexión, meta y 
   await expect(card.getByLabel('Volumen en ml')).toHaveValue('330')
   await card.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(card).toContainText('730 ml')
+  await expect(card.getByRole('alert')).toHaveCount(0)
+  await card.getByRole('button', { name: '+150 ml' }).click()
+  await expect(card.getByRole('alert')).toContainText('880 ml en la última hora')
+  await card.getByText('Agua × 3').click()
+  await card.getByRole('button', { name: /^Borrar bebida/ }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sí, borrar' }).click()
+  await expect(card.getByRole('alert')).toHaveCount(0)
 
   await expect(card.getByLabel('Día', { exact: true })).toHaveCount(0)
   await card.getByText('Buscar un día').click()
@@ -51,7 +58,7 @@ test('hidratación: registro rápido, edición recuperada sin conexión, meta y 
   await expect(card).toContainText('de 1.600 ml hoy')
 
   await card.getByText('Café × 1').click()
-  await card.getByRole('button', { name: /^Borrar bebida/ }).last().click()
+  await card.locator('details', { hasText: 'Café × 1' }).getByRole('button', { name: /^Borrar bebida/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sí, borrar' }).click()
   await expect(card.getByText('Café × 1')).toHaveCount(0)
 })
