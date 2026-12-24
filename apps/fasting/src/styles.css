@@ -273,7 +273,7 @@ html { scroll-padding-block-end: 8rem; }
 
 .hydration-meter { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .water-glass { width: 6rem; flex: none; }
-.water-glass .outline { fill: none; stroke: var(--text-primary); stroke-width: 2.5; stroke-linejoin: round; }
+.water-glass .rim { fill: none; stroke: var(--text-primary); stroke-width: 2.5; stroke-linejoin: round; }
 .water-glass .water { fill: var(--water); }
 .water-glass .level { transition: transform .8s ease; }
 .water-glass .wave { animation: wave 4s linear infinite; }
@@ -285,3 +285,14 @@ html { scroll-padding-block-end: 8rem; }
 .disclosure > summary::after { content: "›"; }
 .disclosure[open] > summary::after { transform: rotate(90deg); }
 .disclosure > summary > span:first-child { margin-inline-end: auto; }
+
+.main-action { width: 100%; }
+.action-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr)); gap: .5rem; }
+.icon-action { flex-direction: column; gap: .125rem; font-size: .8125rem; line-height: 1.2; text-align: center; }
+.start-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.start-row > .main-action { flex: 1 1 10rem; width: auto; }
+.duration-field { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .375rem .75rem; }
+.duration-field select { width: auto; flex: 1 1 8rem; }
+
+/* An empty live region stays for announcements without taking space. */
+[role="status"]:empty { margin: 0 !important; }

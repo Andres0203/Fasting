@@ -1,3 +1,4 @@
+import { CalendarClock, Play, Pencil, Settings2, Square, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { EmptyState, GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { PendingChanges } from '../changes/pending-changes'
@@ -43,9 +44,21 @@ function useNow() {
   return now
 }
 
+/** Compact secondary action: icon over a short word, with the full name for assistive technology. */
+function IconAction({ icon: Icon, label, name, ...props }: {
+  icon: LucideIcon; label: string; name: string; disabled?: boolean; onClick: () => void
+}) {
+  return (
+    <SecondaryButton className="icon-action" aria-label={name} title={name} {...props}>
+      <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
+      {label}
+    </SecondaryButton>
+  )
+}
+
 function DurationSelect({ value, onChange }: { value: number | null; onChange: (minutes: number) => void }) {
   return (
-    <label className="profile-field">Duración orientativa
+    <label className="profile-field duration-field"><span>Duración orientativa</span>
       <select value={value ?? ''} onChange={event => onChange(Number(event.target.value))}>
         {value === null && <option value="">Elige una duración</option>}
         {durations.map(minutes => <option key={minutes} value={minutes}>{durationLabel(minutes)}</option>)}
@@ -168,14 +181,16 @@ function ActiveFast({ session, others, busy, write, register, editing }: {
       {remaining === 0 && <p>Alcanzaste la duración orientativa. Puedes finalizar cuando quieras.</p>}
       {elapsed >= 86_400_000 && <p>Ha pasado más de un día desde el inicio. Si olvidaste finalizarlo, usa «Finalizar con otra hora».</p>}
       <fieldset className="space-y-4" disabled={busy}>
-        <div className="flex flex-wrap gap-2">
-          <PrimaryButton disabled={draft !== null}
-            onClick={() => void write(store => store.finish(session.id, session.revision), 'Ayuno guardado en el historial.', session.id)}>
-            Finalizar ayuno
-          </PrimaryButton>
-          <SecondaryButton disabled={editing.draft !== null} onClick={() => editing.open('finish', session)}>Finalizar con otra hora</SecondaryButton>
-          <SecondaryButton disabled={editing.draft !== null} onClick={() => editing.open('start', session)}>Corregir inicio</SecondaryButton>
-          <SecondaryButton onClick={() => setConfirming(true)}>Cancelar ayuno</SecondaryButton>
+        <PrimaryButton className="main-action" disabled={draft !== null}
+          onClick={() => void write(store => store.finish(session.id, session.revision), 'Ayuno guardado en el historial.', session.id)}>
+          <Square size={18} aria-hidden="true" />Finalizar ayuno
+        </PrimaryButton>
+        <div className="action-row">
+          <IconAction icon={CalendarClock} label="Otra hora" name="Finalizar con otra hora"
+            disabled={editing.draft !== null} onClick={() => editing.open('finish', session)} />
+          <IconAction icon={Pencil} label="Inicio" name="Corregir inicio"
+            disabled={editing.draft !== null} onClick={() => editing.open('start', session)} />
+          <IconAction icon={X} label="Cancelar" name="Cancelar ayuno" onClick={() => setConfirming(true)} />
         </div>
       </fieldset>
       {draft && <TimesEditor draft={draft} session={session} others={others} busy={busy}
@@ -197,7 +212,11 @@ function IdleFast({ preference, busy, write, navigate }: {
   preference: FastingPreference | null; busy: boolean; write: Write; navigate: Props['navigate']
 }) {
   const [chosen, setChosen] = useState<number | null>(null)
-  const settings = <a className="button button-secondary" href={profilePaths.fasting} onClick={navigate}>Ayuno y horarios</a>
+  const settings = (
+    <a className="button button-secondary icon-action" href={profilePaths.fasting} onClick={navigate}>
+      <Settings2 size={20} strokeWidth={1.7} aria-hidden="true" />Ayuno y horarios
+    </a>
+  )
   if (preference?.mode === 'disabled') {
     return (
       <GlassCard className="space-y-4">
@@ -214,10 +233,10 @@ function IdleFast({ preference, busy, write, navigate }: {
       <FastDial />
       <fieldset className="space-y-4" disabled={busy}>
         <DurationSelect value={minutes} onChange={setChosen} />
-        <div className="flex flex-wrap gap-2">
-          <PrimaryButton disabled={minutes === null}
+        <div className="start-row">
+          <PrimaryButton className="main-action" disabled={minutes === null}
             onClick={() => void write(store => store.start(minutes!), 'Ayuno iniciado.')}>
-            Iniciar ayuno
+            <Play size={18} aria-hidden="true" />Iniciar ayuno
           </PrimaryButton>
           {settings}
         </div>

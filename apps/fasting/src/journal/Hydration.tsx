@@ -24,7 +24,7 @@ function Glass({ total, goal }: { total: number; goal: number }) {
           <path className="water wave" d="M0 0 q10 -5 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V120 H0 Z" />
         </g>
       </g>
-      <path className="outline" d="M8 6 H72 L64 100 Q63.5 104 59 104 H21 Q16.5 104 16 100 Z" />
+      <path className="rim" d="M8 6 H72 L64 100 Q63.5 104 59 104 H21 Q16.5 104 16 100 Z" />
     </svg>
   )
 }
