@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
+import { shareFile } from '../journal/share-file'
 import type { Backup, RestoreCount } from '../data/schemas/backup'
 import { BackupError, createBackup, mixingRisk, readBackup, restoreBackup } from '../domain/backup/backup'
 import { lastBackupKey } from '../domain/backup/reminder'
@@ -17,20 +18,8 @@ const message = (error: unknown) => error instanceof BackupError ? reasons[error
 type Plan = Awaited<ReturnType<typeof restoreBackup>>
 const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fasting[key] + plan.journal[key] + plan.kitchen[key]
 
-/** The share sheet is how an installed iPhone app saves to Files or iCloud. */
 function save(file: File) {
-  const saved = () => localStorage.setItem(lastBackupKey, new Date().toISOString())
-  if (navigator.canShare?.({ files: [file] })) {
-    // A dismissed share sheet rejects: that copy was not saved.
-    void navigator.share({ files: [file] }).then(saved, () => undefined)
-    return
-  }
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = file.name
-  link.click()
-  saved()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+  shareFile(file, () => localStorage.setItem(lastBackupKey, new Date().toISOString()))
 }
 
 function Export() {

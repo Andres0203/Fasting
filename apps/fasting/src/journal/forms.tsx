@@ -1,9 +1,9 @@
 import type { MealItem } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
-import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerLabels, triggerTypes, type EntryOf } from '../data/schemas/journal'
+import { beverageTypes, mealTypes, measureTypes, symptomLabels, symptomTypes, triggerLabels, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
 
-export { triggerLabels }
+export { symptomLabels, triggerLabels }
 
 export const beverageLabels: Record<typeof beverageTypes[number], string> = {
   water: 'Agua', sparkling: 'Agua con gas', soda_sugar: 'Gaseosa azucarada', soda_zero: 'Gaseosa sin azúcar',
@@ -15,11 +15,6 @@ export const mealLabels: Record<typeof mealTypes[number], string> = {
 export const measureLabels: Record<typeof measureTypes[number], string> = {
   waist: 'Cintura', hip: 'Cadera', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo',
 }
-export const symptomLabels: Record<typeof symptomTypes[number], string> = {
-  none: 'Sin molestias', bloating: 'Inflamación o distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
-  urgency: 'Urgencia intestinal', nausea: 'Náuseas', reflux: 'Reflujo',
-}
-
 const range = (from: number, to: number) => [['', 'Sin indicar'] as const,
   ...Array.from({ length: to - from + 1 }, (_, index) => [String(from + index), String(from + index)] as const)]
 const optional = (value: number | string | null) => String(value ?? '')

@@ -12,6 +12,11 @@ export const triggerLabels: Record<typeof triggerTypes[number], string> = {
   stress: 'Estrés', fatigue: 'Fatiga', boredom: 'Aburrimiento', restriction: 'Restricción',
   coffee: 'Café', alcohol: 'Alcohol', other: 'Otro',
 }
+export const symptomLabels: Record<typeof symptomTypes[number], string> = {
+  none: 'Sin molestias', bloating: 'Inflamación o distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
+  urgency: 'Urgencia intestinal', nausea: 'Náuseas', reflux: 'Reflujo',
+}
+
 // 'none' records that a meal sat well, so days without trouble are not confused with missing data.
 export const symptomTypes = ['none', 'bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
 
