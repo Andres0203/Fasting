@@ -3,6 +3,7 @@ import type { KitchenOf, KitchenRecord, Subject } from '../../data/schemas/kitch
 import { plain } from '../journal/known-meals'
 import { localDay } from '../journal/summary'
 import { flagged, mentioned } from '../kitchen/plan'
+import { effectiveTastes } from './restrictions'
 
 /**
  * Culinary memory, worked out from the records every time it is needed. Nothing inferred is stored,
@@ -39,7 +40,7 @@ function often<T>(rows: readonly { key: string; day: string; value: T }[]) {
 }
 
 export function culinaryMemory(entries: readonly JournalEntry[], records: readonly KitchenRecord[], today: string) {
-  const tastes = records.find((row): row is KitchenOf<'tastes'> => row.kind === 'tastes') ?? null
+  const tastes = effectiveTastes(records)
   const enabled = records.find(row => row.kind === 'learning')?.enabled ?? true
   const verdicts = records.filter(row => row.kind === 'verdict')
   const answered = (subject: Subject, name: string) =>

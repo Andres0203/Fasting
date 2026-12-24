@@ -1,7 +1,9 @@
 import type { MealItem } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
-import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes, type EntryOf } from '../data/schemas/journal'
+import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerLabels, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
+
+export { triggerLabels }
 
 export const beverageLabels: Record<typeof beverageTypes[number], string> = {
   water: 'Agua', sparkling: 'Agua con gas', soda_sugar: 'Gaseosa azucarada', soda_zero: 'Gaseosa sin azúcar',
@@ -12,10 +14,6 @@ export const mealLabels: Record<typeof mealTypes[number], string> = {
 }
 export const measureLabels: Record<typeof measureTypes[number], string> = {
   waist: 'Cintura', hip: 'Cadera', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo',
-}
-export const triggerLabels: Record<typeof triggerTypes[number], string> = {
-  stress: 'Estrés', fatigue: 'Fatiga', boredom: 'Aburrimiento', restriction: 'Restricción',
-  coffee: 'Café', alcohol: 'Alcohol', other: 'Otro',
 }
 export const symptomLabels: Record<typeof symptomTypes[number], string> = {
   none: 'Sin molestias', bloating: 'Inflamación o distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
