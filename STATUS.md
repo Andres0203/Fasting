@@ -63,3 +63,6 @@ Integración y publicación de la preview sintética autorizadas por el propieta
 
 ## Hoy compacto e hidratación rediseñada — integrado (PR #20)
 Ajustes pedidos tras la prueba en iPhone, integración y publicación autorizadas por el propietario: [registro](docs/tasks/2.2-registros.md). Meta de hidratación orientativa por defecto. Sintético; NO-GO productivo vigente.
+
+## Aviso de hidratación rápida — integrado (PR #21)
+Vaso que se derrama con 800 ml o más en 60 minutos; integración autorizada por el propietario. Sintético; NO-GO productivo vigente.
