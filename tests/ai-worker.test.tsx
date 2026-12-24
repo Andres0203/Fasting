@@ -132,3 +132,21 @@ it('propone recetas solo con datos de cocina y rechaza otros campos', async () =
   const sent = JSON.parse(String((provider.mock.calls[0] as [string, RequestInit])[1].body))
   expect(sent).toMatchObject({ store: false, max_output_tokens: 5000, text: { format: { name: 'recipes' } } })
 })
+
+it('menú: solo acepta su contrato, envía las páginas y reserva como las recetas', async () => {
+  const menu = { dishes: [{ name: 'Sopa del día', price: '', verdict: 'good', why: 'Ligera.', changes: '', ask: '', kcalMin: null, kcalMax: null }], drink: '', note: '' }
+  provider.mockResolvedValue(completed(menu))
+  const body = { images: ['data:image/jpeg;base64,AAAA'], wishes: ['light'], note: '', diet: null, likes: '', dislikes: '', allergies: 'maní', excluded: '', confirmedLikes: [], confirmedDislikes: [] }
+  const post = (value: unknown) => worker.fetch(new Request('https://ai.test/menu', {
+    method: 'POST', headers: { Origin: origin, Authorization: `Bearer ${code}`, 'Content-Type': 'application/json' }, body: JSON.stringify(value),
+  }), env)
+  expect((await post({ ...body, extra: 1 })).status).toBe(400)
+  expect((await post({ ...body, images: [] })).status).toBe(400)
+  expect(provider).not.toHaveBeenCalled()
+  const response = await post(body)
+  expect(await response.json()).toEqual(menu)
+  const sent = JSON.parse(String(provider.mock.calls[0]![1]!.body))
+  expect(sent.store).toBe(false)
+  expect(sent.input[0].content.map((part: { type: string }) => part.type)).toEqual(['input_text', 'input_image'])
+  expect(sent.input[0].content[0].text).not.toContain('base64')
+})

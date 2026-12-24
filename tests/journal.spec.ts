@@ -628,3 +628,41 @@ test('digestión: dice cuánto falta, muestra coincidencias y deja decidir', asy
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
+
+test('menú: recomienda con las alergias, avisa en el teléfono y registra lo elegido', async ({ page }) => {
+  let sent: Record<string, unknown> = {}
+  await page.route('https://ritmo-menu.test/menu', async route => {
+    sent = route.request().postDataJSON()
+    await route.fulfill({ json: { dishes: [
+      { name: 'Pollo con maní', price: '$30.000', verdict: 'good', why: 'Proteína.', changes: '', ask: '', kcalMin: 500, kcalMax: 700 },
+      { name: 'Pescado a la plancha', price: '', verdict: 'adjust', why: 'Ligero.', changes: 'Salsa aparte.', ask: '¿Lleva mantequilla?', kcalMin: 350, kcalMax: 500 },
+    ], drink: 'Agua con limón.', note: '' } })
+  })
+  await page.goto('/comidas')
+  await page.evaluate(() => localStorage.setItem('ritmo-camera', JSON.stringify({ url: 'https://ritmo-menu.test', code: 'codigo-de-prueba-largo' })))
+  await page.getByRole('group', { name: 'Secciones de Comidas' }).getByRole('button', { name: 'Gustos' }).click()
+  const tastes = page.getByRole('region', { name: 'Gustos y alergias' })
+  await tastes.getByLabel('Alergias o intolerancias').fill('maní')
+  await tastes.getByRole('button', { name: 'Guardar gustos' }).click()
+  await expect(tastes.getByText('Gustos guardados.')).toBeVisible()
+  await page.reload()
+  const card = page.getByRole('region', { name: 'En un restaurante' })
+  await card.getByText('Elegir del menú').click()
+  await card.getByLabel('Foto de la carta').setInputFiles({ name: 'carta.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  await card.getByRole('button', { name: 'Algo liviano' }).click()
+  await card.getByRole('button', { name: 'Enviar y recomendar' }).click()
+  const results = card.getByRole('region', { name: 'Recomendaciones de la carta' })
+  // The declared allergy wins over the answer, and that dish goes last.
+  await expect(results.getByRole('listitem').nth(1)).toContainText('Tiene inconvenientes')
+  await expect(results.getByRole('listitem').nth(1)).toContainText('Cuidado: menciona maní.')
+  expect(sent).toMatchObject({ allergies: 'maní', wishes: ['light'] })
+  expect(Object.keys(sent).sort()).toEqual(['allergies', 'confirmedDislikes', 'confirmedLikes', 'diet', 'dislikes', 'excluded', 'images', 'likes', 'note', 'wishes'])
+  await results.getByRole('button', { name: 'Elegí Pescado a la plancha' }).click()
+  const meals = page.getByRole('region', { name: 'Comidas de hoy' })
+  await expect(meals.getByLabel('Qué comiste')).toHaveValue('Pescado a la plancha')
+  await meals.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(meals).toContainText('Pescado a la plancha')
+  await page.reload()
+  await card.getByText('Elegir del menú').click()
+  await expect(results).toContainText('Pescado a la plancha')
+})

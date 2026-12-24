@@ -2,6 +2,7 @@ import type { FastSession } from '../../data/schemas/fast-session'
 import type { JournalEntry, mealTypes } from '../../data/schemas/journal'
 import type { KitchenRecord } from '../../data/schemas/kitchen'
 import type { AnalysisRequest, EstimateRequest } from '../../data/schemas/meal-analysis'
+import type { MenuRequest } from '../../data/schemas/menu'
 import type { PatternsRequest } from '../../data/schemas/patterns'
 import type { RecipeMemory, RecipesRequest } from '../../data/schemas/recipes'
 import { plain } from '../journal/known-meals'
@@ -51,6 +52,20 @@ export function recipesContext(records: readonly KitchenRecord[], entries: reado
     diet: tastes?.diet ?? null, likes: tastes?.likes ?? '', dislikes: tastes?.dislikes ?? '',
     allergies: tastes?.allergies ?? '', excluded: tastes?.excluded ?? '',
     ...(memory && { memory }),
+  }
+}
+
+/** A menu needs tastes and restrictions, and nothing of the health records. */
+export function menuContext(records: readonly KitchenRecord[], entries: readonly JournalEntry[], images: readonly string[],
+  wishes: MenuRequest['wishes'], note: string, today: string): MenuRequest {
+  const tastes = effectiveTastes(records)
+  const memory = culinaryMemory(entries, records, today)
+  return {
+    images: [...images], wishes: [...wishes], note: note.trim().slice(0, 300),
+    diet: tastes?.diet ?? null, likes: tastes?.likes ?? '', dislikes: tastes?.dislikes ?? '',
+    allergies: tastes?.allergies ?? '', excluded: tastes?.excluded ?? '',
+    confirmedLikes: memory.likes.slice(0, 10).map(name => name.slice(0, 80)),
+    confirmedDislikes: memory.dislikes.slice(0, 10).map(name => name.slice(0, 80)),
   }
 }
 
