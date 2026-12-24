@@ -57,3 +57,6 @@ PR #17 integrado en `b8801dcf743b09c62753ecac2b45f8edc05600c1`; preview HTTPS ht
 
 ## Hoy: temporizador e historial — integrado (PR #18)
 Integración y publicación de la preview sintética autorizadas por el propietario. Incluye corrección, borrado y recuperación de ayunos: [registro](docs/tasks/2.1-hoy-fasting.md). Sesiones en la base aislada `ritmo-preview-fasting`; contrato definitivo de sesiones pendiente antes de datos reales. Validación física en iPhone pendiente. NO-GO productivo vigente.
+
+## Registros de hidratación, progreso y bienestar — integrado (PR #19)
+Integración y publicación de la preview sintética autorizadas por el propietario, junto con el cronómetro siempre visible: [registro](docs/tasks/2.2-registros.md). Sintético, base aislada `ritmo-preview-journal`; contratos definitivos pendientes. Comidas fuera. NO-GO productivo vigente.

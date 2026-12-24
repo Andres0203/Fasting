@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEventHandler } from 'react'
+import { useEffect, useRef, useState, type MouseEventHandler, type ReactNode } from 'react'
 import { EmptyState, GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { PendingChanges } from '../changes/pending-changes'
 import { DomainError } from '../data/errors/domain-error'
@@ -9,6 +9,7 @@ import { openFastingPreview, type FastingPreview, type FastingState } from '../d
 import { clockLabel, fastingProgress, fromLocalInput, spanLabel, timesProblem, toLocalInput } from '../domain/fasting/timer'
 import { describeFastingWindow, durationLabel, durations } from '../domain/fasting/window'
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
+import { ConfirmDialog } from '../journal/EntryList'
 import { profilePaths } from '../shell-paths'
 
 type Props = {
@@ -50,28 +51,6 @@ function DurationSelect({ value, onChange }: { value: number | null; onChange: (
         {durations.map(minutes => <option key={minutes} value={minutes}>{durationLabel(minutes)}</option>)}
       </select>
     </label>
-  )
-}
-
-function ConfirmDialog({ title, detail, keepLabel, confirmLabel, keep, confirm }: {
-  title: string; detail: string; keepLabel: string; confirmLabel: string; keep: () => void; confirm: () => void
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const element = dialog.current!
-    element.showModal()
-    return () => element.close()
-  }, [])
-  return (
-    <dialog ref={dialog} className="change-dialog space-y-4" aria-labelledby="confirm-title"
-      onCancel={event => { event.preventDefault(); keep() }}>
-      <h2 id="confirm-title">{title}</h2>
-      <p>{detail}</p>
-      <div className="flex flex-wrap gap-2">
-        <SecondaryButton autoFocus onClick={keep}>{keepLabel}</SecondaryButton>
-        <PrimaryButton onClick={confirm}>{confirmLabel}</PrimaryButton>
-      </div>
-    </dialog>
   )
 }
 
@@ -148,29 +127,39 @@ function TimesEditor({ draft, session, others, busy, write, register, editing }:
   )
 }
 
+/** The clock face, always on screen. Without `ratio` there is no ongoing fast and it rests at zero. */
+function FastDial({ elapsed = 0, ratio }: { elapsed?: number; ratio?: number }) {
+  const running = ratio !== undefined
+  const percent = Math.floor((ratio ?? 0) * 100)
+  return (
+    <div className="fast-ring">
+      <svg viewBox="0 0 120 120" {...(running ? {
+        role: 'progressbar', 'aria-label': 'Progreso hacia la duración orientativa',
+        'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent,
+      } : { 'aria-hidden': true })}>
+        <circle cx="60" cy="60" r="55" />
+        {running && <circle cx="60" cy="60" r="55" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />}
+      </svg>
+      <div>
+        <p className="fast-clock" role="timer" aria-label="Tiempo transcurrido">{clockLabel(elapsed)}</p>
+        <p className="text-muted">{running ? `transcurrido · ${percent}%` : 'sin iniciar'}</p>
+      </div>
+    </div>
+  )
+}
+
 function ActiveFast({ session, others, busy, write, register, editing }: {
   session: FastSession; others: FastSession[]; busy: boolean; write: Write; register: Props['register']; editing: Editing
 }) {
   const now = useNow()
   const { elapsed, remaining, ratio, plannedEnd } = fastingProgress(session, now)
-  const percent = Math.floor(ratio * 100)
   const [confirming, setConfirming] = useState(false)
   const draft = editing.draft?.sessionId === session.id ? editing.draft : null
 
   return (
     <GlassCard className="space-y-4" aria-labelledby="fast-heading">
       <h2 id="fast-heading">Ayuno en curso</h2>
-      <div className="fast-ring">
-        <svg viewBox="0 0 120 120" role="progressbar" aria-label="Progreso hacia la duración orientativa"
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-          <circle cx="60" cy="60" r="55" />
-          <circle cx="60" cy="60" r="55" pathLength="100" strokeDasharray={`${ratio * 100} 100`} />
-        </svg>
-        <div>
-          <p className="fast-clock" role="timer" aria-label="Tiempo transcurrido">{clockLabel(elapsed)}</p>
-          <p className="text-muted">transcurrido · {percent}%</p>
-        </div>
-      </div>
+      <FastDial elapsed={elapsed} ratio={ratio} />
       <dl className="fast-facts">
         <div><dt>Restante</dt><dd>{clockLabel(remaining, 'ceil')}</dd></div>
         <div><dt>Inicio</dt><dd>{formatInstant(session.startedAt)}</dd></div>
@@ -211,7 +200,8 @@ function IdleFast({ preference, busy, write, navigate }: {
   const settings = <a className="button button-secondary" href={profilePaths.fasting} onClick={navigate}>Ayuno y horarios</a>
   if (preference?.mode === 'disabled') {
     return (
-      <GlassCard className="space-y-3">
+      <GlassCard className="space-y-4">
+        <FastDial />
         <EmptyState title="Ayuno desactivado" action={settings}>Puedes activarlo en tu perfil cuando quieras.</EmptyState>
       </GlassCard>
     )
@@ -221,8 +211,7 @@ function IdleFast({ preference, busy, write, navigate }: {
   return (
     <GlassCard className="space-y-4" aria-labelledby="fast-heading">
       <h2 id="fast-heading">Sin ayuno en curso</h2>
-      <p>La duración es orientativa y puedes finalizar en cualquier momento.</p>
-      {usual && <p>Tu horario habitual: de {preference!.usualStartTime} a {usual.time}{usual.nextDay && ' del día siguiente'}.</p>}
+      <FastDial />
       <fieldset className="space-y-4" disabled={busy}>
         <DurationSelect value={minutes} onChange={setChosen} />
         <div className="flex flex-wrap gap-2">
@@ -233,6 +222,8 @@ function IdleFast({ preference, busy, write, navigate }: {
           {settings}
         </div>
       </fieldset>
+      <p>La duración es orientativa y puedes finalizar en cualquier momento.</p>
+      {usual && <p>Tu horario habitual: de {preference!.usualStartTime} a {usual.time}{usual.nextDay && ' del día siguiente'}.</p>}
     </GlassCard>
   )
 }
@@ -283,7 +274,7 @@ function History({ rows, active, busy, write, register, editing }: {
   )
 }
 
-export default function TodayRoute({ register, navigate, applyAppearance }: Props) {
+export default function TodayRoute({ register, navigate, applyAppearance, children }: Props & { children?: ReactNode }) {
   const [store, setStore] = useState<FastingPreview | null>(null)
   const [state, setState] = useState<FastingState | null>(null)
   // undefined: not read yet. null: the profile has no saved configuration.
@@ -425,6 +416,7 @@ export default function TodayRoute({ register, navigate, applyAppearance }: Prop
             ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
                 busy={busy} write={write} register={register} editing={editing} />
             : <IdleFast preference={preference} busy={busy} write={write} navigate={navigate} />}
+          {children}
           <History rows={state.history} active={state.active} busy={busy} write={write} register={register} editing={editing} />
         </>
       )}

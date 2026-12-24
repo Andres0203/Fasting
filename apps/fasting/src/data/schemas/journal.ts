@@ -1,0 +1,49 @@
+import { z } from 'zod'
+import { editableMetadata, positiveNumberSchema, utcInstantSchema, uuidSchema } from './primitives'
+
+// Synthetic preview records for hydration, progress and wellbeing. Not an approved production
+// contract: only weight follows the fields of the approved Measurement (value, kg, instant).
+export const beverageTypes = ['water', 'sparkling', 'soda_sugar', 'soda_zero', 'juice', 'coffee', 'tea', 'milk', 'sports', 'other'] as const
+export const measureTypes = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const
+export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'coffee', 'alcohol', 'other'] as const
+export const symptomTypes = ['bloating', 'gas', 'pain', 'diarrhea', 'constipation', 'urgency', 'nausea', 'reflux'] as const
+
+const shortText = z.string().max(120).nullable()
+const level = z.int().min(1).max(5).nullable()
+const common = { id: uuidSchema, at: utcInstantSchema, notes: z.string().max(4000).nullable(), ...editableMetadata }
+
+export const journalEntrySchema = z.discriminatedUnion('kind', [
+  z.strictObject({ ...common, kind: z.literal('beverage'), type: z.enum(beverageTypes), volumeMl: z.int().min(1).max(5000) }),
+  z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
+  z.strictObject({ ...common, kind: z.literal('measure'), type: z.enum(measureTypes), value: positiveNumberSchema }),
+  z.strictObject({
+    ...common, kind: z.literal('mood'), hunger: level, anxiety: level, emotion: shortText, context: shortText,
+    foods: shortText, triggers: z.array(z.enum(triggerTypes)), strategy: shortText, outcome: shortText,
+  }).refine(row => row.hunger !== null || row.anxiety !== null, { path: ['hunger'] }),
+  z.strictObject({
+    ...common, kind: z.literal('digestion'), symptoms: z.array(z.enum(symptomTypes)),
+    intensity: z.int().min(0).max(10).nullable(), durationMinutes: z.int().nonnegative().nullable(),
+    bristol: z.int().min(1).max(7).nullable(),
+  }).refine(row => row.symptoms.length > 0 || row.bristol !== null, { path: ['symptoms'] }),
+])
+
+export type JournalEntry = z.infer<typeof journalEntrySchema>
+export type JournalKind = JournalEntry['kind']
+export type EntryOf<K extends JournalKind> = Extract<JournalEntry, { kind: K }>
+type Content<T> = T extends unknown ? Omit<T, 'id' | 'revision' | 'createdAt' | 'updatedAt'> : never
+export type JournalInput = Content<JournalEntry>
+
+// At most one unsaved form per kind. Values are the raw control strings.
+export const journalDraftSchema = z.strictObject({
+  kind: z.enum(['beverage', 'weight', 'measure', 'mood', 'digestion']),
+  entryId: uuidSchema.nullable(),
+  revision: z.int().positive().nullable(),
+  values: z.record(z.string(), z.string()),
+})
+
+export type JournalDraft = z.infer<typeof journalDraftSchema>
+
+export const journalSettingsSchema = z.strictObject({
+  id: z.literal('settings'),
+  hydrationGoalMl: z.int().min(1).max(10000).nullable(),
+})

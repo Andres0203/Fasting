@@ -198,7 +198,7 @@ html { scroll-padding-block-end: 8rem; }
   font-weight: 500;
 }
 
-.profile-field input, .profile-field select {
+.profile-field input, .profile-field select, .profile-field textarea {
   width: 100%;
   min-width: 0;
   min-height: 44px;
@@ -237,6 +237,8 @@ html { scroll-padding-block-end: 8rem; }
 }
 
 .fast-ring > * { grid-area: 1 / 1; }
+/* The rotated ring is painted as a positioned layer; keep the digits above it. */
+.fast-ring > div { position: relative; }
 .fast-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .fast-ring circle { fill: none; stroke: var(--ambient-mineral); stroke-width: 5; }
 .fast-ring circle + circle { stroke: var(--text-primary); }
@@ -254,3 +256,10 @@ html { scroll-padding-block-end: 8rem; }
 .fast-facts > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .fast-facts dd { font-variant-numeric: tabular-nums; font-weight: 500; }
 .fast-history li + li { border-top: 1px solid var(--glass-edge); padding-top: .5rem; }
+
+.weight-chart { width: 100%; height: auto; overflow: visible; }
+.weight-chart line { stroke: var(--ambient-mineral); stroke-width: 1; }
+.weight-chart text { fill: var(--text-secondary); font-size: .75rem; font-variant-numeric: tabular-nums; }
+.weight-chart polyline { fill: none; stroke: var(--text-primary); stroke-width: 2; stroke-linejoin: round; }
+.weight-chart .dot { fill: var(--text-primary); stroke: var(--background); stroke-width: 2; }
+.weight-chart .hit { fill: transparent; }
