@@ -97,5 +97,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Recordatorios — integrados (PR #33)
 [Registro](docs/tasks/3.2-recordatorios.md). Entrega en iPhone sin comprobar.
 
-## Aislamiento entre instalaciones — en revisión
-[Auditoría](docs/tasks/3.3-aislamiento-ia.md). Corrige mezcla al restaurar, avisos perdidos y respuestas atrasadas. Requiere publicar de nuevo el servidor.
+## Aislamiento entre instalaciones — integrado (PR #34)
+[Auditoría](docs/tasks/3.3-aislamiento-ia.md). Corrige mezcla al restaurar, avisos perdidos y respuestas atrasadas. Servidor publicado de nuevo.
