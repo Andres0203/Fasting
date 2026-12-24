@@ -37,3 +37,7 @@ Cobertura: 638; individuales 232, consolidadas 401, agrupadas 5. Sin saltos ni f
 
 ## Mantenimiento
 Registrar nuevas decisiones solo tras aprobación; enlazar fuente y evidencia disponible. Registrar sustituciones o precisiones únicamente si constan en la fuente (por ejemplo D51 precisa D46). No duplicar contratos ni inferir derogaciones. Ante discrepancia, detener la parte afectada y consultar las fuentes originales. Estado de ejecución: [STATUS](STATUS.md).
+
+## Decisiones de entregas funcionales
+
+Fuera de la numeración D: [aislamiento](docs/tasks/3.3-aislamiento-ia.md) y [aprendizaje B01–B02](docs/tasks/4.0-aprendizaje.md).

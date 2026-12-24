@@ -1,6 +1,7 @@
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import type { KitchenOf } from '../data/schemas/kitchen'
 import type { Journal } from '../journal/useJournal'
+import { Learned } from './Learned'
 import { Pantry, Shopping } from './Lists'
 import { Plan } from './Plan'
 import { RecipesPanel } from './RecipesPanel'
@@ -22,10 +23,15 @@ export function KitchenPanel({ tab, journal, today }: { tab: KitchenTab; journal
       {kitchen.error && <p role="alert">{kitchen.error}</p>}
       {!kitchen.records || !journal.data ? !kitchen.error && <p>Abriendo tu cocina…</p>
         : tab === 'plan' ? <Plan kitchen={kitchen} journal={journal} tastes={tastes} today={today} />
-          : tab === 'recipes' ? <RecipesPanel kitchen={kitchen} tastes={tastes} today={today} />
+          : tab === 'recipes' ? <RecipesPanel kitchen={kitchen} entries={journal.data.entries} tastes={tastes} today={today} />
           : tab === 'shopping' ? <Shopping kitchen={kitchen} />
             : tab === 'pantry' ? <Pantry kitchen={kitchen} />
-              : <Tastes kitchen={kitchen} saved={tastes} />}
+              : (
+                <>
+                  <Tastes kitchen={kitchen} saved={tastes} />
+                  <Learned kitchen={kitchen} entries={journal.data.entries} today={today} />
+                </>
+              )}
     </GlassCard>
   )
 }

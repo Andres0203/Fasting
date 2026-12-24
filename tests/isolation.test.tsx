@@ -3,10 +3,9 @@ import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import worker, { type Env } from '../apps/ai-worker/src/index'
 import { matchingMeals } from '../apps/fasting/src/domain/journal/known-meals'
-import { patternDays } from '../apps/fasting/src/domain/journal/patterns'
+import { estimateContext, patternsContext, photoContext, recipesContext } from '../apps/fasting/src/domain/ai/context'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
 import { openKitchenPreview } from '../apps/fasting/src/domain/kitchen/preview'
-import { recipesRequest } from '../apps/fasting/src/domain/kitchen/recipes'
 
 const origin = 'https://andres0203.github.io'
 const code = 'codigo-compartido-de-prueba'
@@ -38,6 +37,9 @@ async function seed(who: Who) {
   const kitchen = await openKitchenPreview(() => time)
   await kitchen.saveTastes({ kind: 'tastes', diet: person.diet, likes: person.likes, dislikes: person.dislikes, allergies: person.allergies, excluded: '' })
   await kitchen.save({ kind: 'pantry', name: person.pantry, quantity: '', place: 'pantry' })
+  await kitchen.save({ kind: 'cooked', title: `Plato de ${person.pantry}`, date: '2026-01-19', ingredients: [person.pantry],
+    rating: 'liked', satiety: null, minutes: null, changes: '' })
+  await kitchen.answer('like', person.pantry, 'confirmed')
   kitchen.close()
 }
 
@@ -51,10 +53,10 @@ async function requests(who: Who) {
   const records = await kitchen.read()
   kitchen.close()
   return {
-    '/recipes': recipesRequest(records, 'dinner', false),
-    '/patterns': { days: patternDays(entries, [], '2026-01-20') },
-    '/estimate': { description: people[who].meal, portion: '' },
-    '/analyze': { image: `data:image/jpeg;base64,${btoa(`foto ${who}`)}`, detail: `detalle ${who}` },
+    '/recipes': recipesContext(records, entries, 'dinner', false, '2026-01-20'),
+    '/patterns': patternsContext(entries, [], '2026-01-20'),
+    '/estimate': estimateContext(people[who].meal, ''),
+    '/analyze': photoContext(`data:image/jpeg;base64,${btoa(`foto ${who}`)}`, `detalle ${who}`),
   }
 }
 

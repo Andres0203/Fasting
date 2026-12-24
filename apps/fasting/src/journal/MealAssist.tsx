@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { JournalEntry } from '../data/schemas/journal'
+import { estimateContext } from '../domain/ai/context'
 import { matchingMeals, plain } from '../domain/journal/known-meals'
 import type { Values } from './EntryList'
 import { estimateValues, mealForm, mealItems } from './forms'
@@ -39,7 +40,7 @@ export function MealAssist({ entries, values, fill, showCalories }: Props) {
     if (!config) { setProblem('Para calcular una comida nueva, activa primero la cámara: usa el mismo servidor.'); return }
     setWorking(true)
     try {
-      const found = await estimateMeal(config, { description: description.slice(0, 500), portion })
+      const found = await estimateMeal(config, estimateContext(description, portion))
       const now = latest.current
       if (now && now.values.description?.trim() === description && (now.values.portion?.trim() ?? '') === portion) {
         if (found.items.length === 0) setProblem('No se reconoció comida en ese texto.')
@@ -81,7 +82,13 @@ export function MealAssist({ entries, values, fill, showCalories }: Props) {
       {items.length > 0 && (
         <ul className="fast-history" aria-label="Ingredientes estimados">
           {items.map((item, index) => (
-            <li key={index}>{item.name} · {item.portion}{showCalories && ` · ${item.kcalMin}–${item.kcalMax} kcal`}</li>
+            <li key={index} className="list-row">
+              <span>{item.name} · {item.portion}{showCalories && ` · ${item.kcalMin}–${item.kcalMax} kcal`}</span>
+              <SecondaryButton aria-label={`Quitar ingrediente ${item.name}`} onClick={() => {
+                const rest = items.filter((_, other) => other !== index)
+                fill(rest.length ? estimateValues(rest) : { items: '', kcalMin: '', kcalMax: '' })
+              }}>Quitar</SecondaryButton>
+            </li>
           ))}
         </ul>
       )}

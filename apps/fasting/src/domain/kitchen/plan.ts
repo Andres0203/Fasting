@@ -40,13 +40,16 @@ export function missingIngredients(plans: readonly KitchenOf<'plan'>[], records:
   return { names, without }
 }
 
-/** Words the person marked as allergy or excluded that appear in a text. A reminder, not a check. */
-export function flagged(text: string, tastes: KitchenOf<'tastes'> | null) {
-  if (!tastes) return []
+/** Which of the listed words (separated by commas or lines) appear in a text. */
+export function mentioned(text: string, list: string) {
   const haystack = ` ${plain(text).replace(/[^\p{L}\p{N}]+/gu, ' ')} `
-  return `${tastes.allergies},${tastes.excluded}`.split(/[,;\n]/).map(word => word.trim()).filter(word => {
+  return list.split(/[,;\n]/).map(word => word.trim()).filter(word => {
     const needle = plain(word)
     // Plural or singular of the same word also counts.
     return needle.length > 2 && haystack.includes(` ${needle.replace(/(es|s)$/, '')}`)
   })
 }
+
+/** Words the person marked as allergy or excluded that appear in a text. A reminder, not a check. */
+export const flagged = (text: string, tastes: KitchenOf<'tastes'> | null) =>
+  tastes ? mentioned(text, `${tastes.allergies},${tastes.excluded}`) : []

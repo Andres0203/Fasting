@@ -2,15 +2,17 @@ import { useState } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import { mealTypes } from '../data/schemas/journal'
 import type { KitchenOf } from '../data/schemas/kitchen'
-import { recipesSchema, type Recipe, type Recipes } from '../data/schemas/recipes'
+import type { JournalEntry } from '../data/schemas/journal'
+import { recipesSchema, type Recipe, type RecipeMemory, type Recipes } from '../data/schemas/recipes'
 import { plain } from '../domain/journal/known-meals'
 import { flagged } from '../domain/kitchen/plan'
-import { recipesRequest, restrictions } from '../domain/kitchen/recipes'
+import { recipesContext, restrictions } from '../domain/ai/context'
 import { latestAnswer } from '../journal/latest-answer'
 import { mealLabels } from '../journal/forms'
 import { loadCamera, suggestRecipes } from '../journal/meal-camera'
 import { dayLabel } from '../journal/PeriodTabs'
 import { Section } from '../journal/EntryList'
+import { Cooked } from './Cooked'
 import { comingDays } from './Plan'
 import type { Kitchen } from './useKitchen'
 
@@ -42,6 +44,7 @@ function RecipeCard({ recipe, saved, kitchen, tastes, today }: {
   const records = kitchen.records!
   const have = new Set(records.flatMap(row => row.kind === 'pantry' || row.kind === 'shopping' ? [plain(row.name)] : []))
   const missing = recipe.ingredients.filter(item => !item.atHome && !have.has(plain(item.name)))
+  const cookedToday = records.some(row => row.kind === 'cooked' && row.date === today && plain(row.title) === plain(recipe.title))
   const warning = flagged([recipe.title, ...recipe.ingredients.map(item => item.name)].join(', '), tastes)
 
   function run(operation: Parameters<Kitchen['write']>[0], done: string) {
@@ -71,6 +74,12 @@ function RecipeCard({ recipe, saved, kitchen, tastes, today }: {
               onClick={() => run(store => store.remove(saved), '')}>Quitar de guardadas</SecondaryButton>
           : <PrimaryButton disabled={kitchen.busy}
               onClick={() => run(store => store.save({ kind: 'recipe', recipe }), 'Receta guardada.')}>Guardar receta</PrimaryButton>}
+        <SecondaryButton disabled={kitchen.busy || cookedToday} onClick={() => run(store => store.save({
+          kind: 'cooked', title: recipe.title, date: today, ingredients: recipe.ingredients.slice(0, 30).map(item => item.name),
+          rating: null, satiety: null, minutes: null, changes: '',
+        }), 'Anotada en Preparadas: cuéntame abajo qué tal.')}>La preparé</SecondaryButton>
+        {!saved && <SecondaryButton disabled={kitchen.busy} aria-label={`No me interesa ${recipe.title}`}
+          onClick={() => run(store => store.answer('recipe', recipe.title, 'rejected'), '')}>No me interesa</SecondaryButton>}
         {missing.length > 0 && <SecondaryButton disabled={kitchen.busy} onClick={() => run(
           store => store.add(missing.map(item => ({ kind: 'shopping', name: item.name, quantity: item.quantity.slice(0, 40), done: false }))),
           'Lo que falta quedó en la lista de compras.')}>Lo que falta a la lista</SecondaryButton>}
@@ -97,7 +106,25 @@ function RecipeCard({ recipe, saved, kitchen, tastes, today }: {
   )
 }
 
-export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tastes: KitchenOf<'tastes'> | null; today: string }) {
+/** The learned part of a request, in words, so it can be read before sending. */
+function Sent({ memory }: { memory: RecipeMemory }) {
+  const lines = [
+    ['Te gusta', memory.likes], ['No te gusta', memory.dislikes], ['Aparece a menudo', memory.frequent],
+    ['Platos habituales de este momento', memory.usualDishes],
+    ['Recetas que valoraste bien', memory.liked.map(dish => dish.changes ? `${dish.title} (${dish.changes})` : dish.title)],
+    ['Para no repetir', memory.avoid],
+    ['Tiempo habitual de cocina', memory.minutes === null ? [] : [`${memory.minutes} min`]],
+  ] as const
+  return (
+    <ul aria-label="Lo aprendido que se envía">
+      {lines.filter(([, values]) => values.length).map(([label, values]) => <li key={label}>{label}: {values.join(', ')}</li>)}
+    </ul>
+  )
+}
+
+export function RecipesPanel({ kitchen, entries, tastes, today }: {
+  kitchen: Kitchen; entries: readonly JournalEntry[]; tastes: KitchenOf<'tastes'> | null; today: string
+}) {
   const [meal, setMeal] = useState<typeof mealTypes[number]>('lunch')
   const [extras, setExtras] = useState(true)
   const [asking, setAsking] = useState(false)
@@ -107,8 +134,10 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
   const config = loadCamera()
   const records = kitchen.records!
   const saved = records.filter(row => row.kind === 'recipe')
-  const request = recipesRequest(records, meal, extras)
-  const { pantry } = request
+  const request = recipesContext(records, entries, meal, extras, today)
+  const { pantry, memory } = request
+  const dismissed = new Set(records.flatMap(row => row.kind === 'verdict' && row.subject === 'recipe' && row.answer === 'rejected'
+    ? [plain(row.name)] : []))
   const same = (recipe: Recipe) => saved.find(row => plain(row.recipe.title) === plain(recipe.title)) ?? null
 
   async function suggest() {
@@ -129,7 +158,7 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
     setWorking(false)
   }
 
-  const fresh = last?.recipes.filter(recipe => !same(recipe)) ?? []
+  const fresh = last?.recipes.filter(recipe => !same(recipe) && !dismissed.has(plain(recipe.title))) ?? []
   return (
     <div className="space-y-3">
       <label className="profile-field">Para
@@ -149,7 +178,8 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
         ) : (
           <>
             <p>Se enviarán a tu servidor y a OpenAI lo que tienes en la despensa ({pantry.length}), tus gustos y
-              alergias. OpenAI puede conservarlo hasta 30 días para detectar abusos.</p>
+              alergias{memory ? ', y esto que Ritmo ha aprendido' : ''}. OpenAI puede conservarlo hasta 30 días para detectar abusos.</p>
+            {memory && <Sent memory={memory} />}
             <div className="flex flex-wrap gap-2">
               <PrimaryButton disabled={working} onClick={() => void suggest()}>Enviar y proponer</PrimaryButton>
               <SecondaryButton disabled={working} onClick={() => setAsking(false)}>Cancelar</SecondaryButton>
@@ -172,6 +202,7 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
           </ul>
         </>
       )}
+      <Cooked kitchen={kitchen} />
       {saved.length > 0 && (
         <>
           <h3>Guardadas</h3>

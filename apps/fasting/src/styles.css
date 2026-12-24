@@ -372,3 +372,7 @@ fieldset { min-width: 0; }
 .period-tabs[aria-label="Secciones de Comidas"] button { font-size: .8125rem; padding-inline: .375rem; }
 
 .recipe-steps { list-style: decimal; padding-inline-start: 1.25rem; }
+
+/* A chosen answer reads as filled, with a tick so it does not depend on color. */
+.button-secondary[aria-pressed="true"] { border-width: 2px; font-weight: 600; }
+.button-secondary[aria-pressed="true"]::before { content: "✓ " / ""; }
