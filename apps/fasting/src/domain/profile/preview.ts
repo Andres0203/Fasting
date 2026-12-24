@@ -125,6 +125,7 @@ export async function openProfilePreview() {
 
     return {
       profile, startSample, editor,
+      fasting: () => optional(health.fastingPreferences.get(sampleId)),
       close() { healthConnection.close(); coreConnection.close() },
       appearance: () => optional(core.appearance.get(sampleId)),
       saveAppearance: (value: Appearance, revision: number | null) =>

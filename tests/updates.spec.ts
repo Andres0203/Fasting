@@ -143,7 +143,7 @@ test('dos builds reales conservan la versión anterior hasta que salen sus clien
     })).toBe(true)
 
     const updated = await context.newPage()
-    await updated.goto(url + '/')
+    await updated.goto(url + '/comidas')
     await expect(updated.getByText('Sección en preparación · versión B')).toBeVisible()
     expect((await snapshot(updated)).script).toBe(newScript)
     expect(await updated.evaluate(async (path) => (await fetch(path)).ok, newScript)).toBe(true)

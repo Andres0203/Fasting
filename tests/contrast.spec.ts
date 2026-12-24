@@ -98,6 +98,8 @@ for (const theme of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 740 })
         for (const path of ['/', '/demo']) {
           await page.goto(path)
+          // Hoy reads local data first; measure the settled content, not the loading text.
+          if (path === '/') await expect(page.getByRole('heading', { name: 'Historial de ayunos' })).toBeVisible()
           for (const element of [page.locator('.card').first(), page.getByRole('navigation')]) {
             await expect(element).toHaveCSS('backdrop-filter', solid ? 'none' : 'blur(24px)')
           }
