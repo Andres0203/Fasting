@@ -1,0 +1,101 @@
+import { backupSchema, encryptedBackupSchema, type Backup } from '../../data/schemas/backup'
+import { openFastingPreview } from '../fasting/preview'
+import { openJournalPreview } from '../journal/preview'
+
+export class BackupError extends Error {
+  constructor(readonly reason: 'format' | 'password' | 'wrong_password' | 'too_large') { super(reason) }
+}
+
+const maxBytes = 20_000_000
+const iterations = 600_000
+
+const toBase64 = (bytes: Uint8Array) => {
+  let binary = ''
+  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000))
+  return btoa(binary)
+}
+const fromBase64 = (value: string) => Uint8Array.from(atob(value), char => char.charCodeAt(0))
+
+async function deriveKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey'])
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations }, material,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'])
+}
+
+async function stores() {
+  const fasting = await openFastingPreview()
+  try {
+    const journal = await openJournalPreview()
+    return { fasting, journal, close: () => { fasting.close(); journal.close() } }
+  } catch (error) {
+    fasting.close()
+    throw error
+  }
+}
+
+/** The text of a backup file. With a password nothing readable leaves the device. */
+export async function createBackup(password: string, now: () => number = Date.now) {
+  const { fasting, journal, close } = await stores()
+  let backup: Backup
+  try {
+    const [fasts, records] = [await fasting.read(), await journal.read()]
+    backup = backupSchema.parse({
+      app: 'ritmo', format: 1, exportedAt: new Date(now()).toISOString(),
+      fasting: [...(fasts.active ? [fasts.active] : []), ...fasts.history],
+      journal: records.entries,
+      ...(records.hydrationGoalMl === undefined ? {} : { hydrationGoalMl: records.hydrationGoalMl }),
+    })
+  } finally {
+    close()
+  }
+  const json = JSON.stringify(backup)
+  if (!password) return json
+  const salt = crypto.getRandomValues(new Uint8Array(16))
+  const iv = crypto.getRandomValues(new Uint8Array(12))
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveKey(password, salt), new TextEncoder().encode(json))
+  return JSON.stringify({
+    app: 'ritmo', format: 1, encrypted: { salt: toBase64(salt), iv: toBase64(iv), data: toBase64(new Uint8Array(data)) },
+  })
+}
+
+const parseJson = (text: string): unknown => {
+  try { return JSON.parse(text) } catch { throw new BackupError('format') }
+}
+
+/** Validates the whole file before anything is written. */
+export async function readBackup(text: string, password: string): Promise<Backup> {
+  if (text.length > maxBytes) throw new BackupError('too_large')
+  let value = parseJson(text)
+  const sealed = encryptedBackupSchema.safeParse(value)
+  if (sealed.success) {
+    if (!password) throw new BackupError('password')
+    const { salt, iv, data } = sealed.data.encrypted
+    let clear: ArrayBuffer
+    try {
+      clear = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(iv) },
+        await deriveKey(password, fromBase64(salt)), fromBase64(data))
+    } catch {
+      throw new BackupError('wrong_password')
+    }
+    value = parseJson(new TextDecoder().decode(clear))
+  }
+  const backup = backupSchema.safeParse(value)
+  if (!backup.success) throw new BackupError('format')
+  return backup.data
+}
+
+/**
+ * With `write` false only counts what would happen. Fasts and the other records live in separate
+ * databases: each is restored in one transaction, and repeating a restore is harmless.
+ */
+export async function restoreBackup(backup: Backup, replace: boolean, write: boolean) {
+  const { fasting, journal, close } = await stores()
+  try {
+    return {
+      fasting: await fasting.restore(backup.fasting, replace, write),
+      journal: await journal.restore(backup.journal, backup.hydrationGoalMl, replace, write),
+    }
+  } finally {
+    close()
+  }
+}

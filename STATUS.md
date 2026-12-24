@@ -72,3 +72,6 @@ Primer corte autorizado por el propietario: [registro](docs/tasks/2.3-comidas.md
 
 ## Cámara e IA para comidas — integrado (PR #25), sin desplegar el servidor
 Servidor y pantalla listos; falta que el propietario cargue credenciales y lo despliegue: [registro](docs/tasks/2.4-camara.md). No probado contra OpenAI real.
+
+## Copia de seguridad de registros — integrado (PR #26)
+Exportar y restaurar desde Perfil: [registro](docs/tasks/2.5-copia-seguridad.md). NO-GO productivo vigente.

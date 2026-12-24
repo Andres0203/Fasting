@@ -3,6 +3,7 @@ import { DomainError } from '../../data/errors/domain-error'
 import { storageError } from '../../data/errors/storage-error'
 import { fastDraftSchema, fastSessionSchema, type FastDraft, type FastSession } from '../../data/schemas/fast-session'
 import { nextRevision, validate } from '../../data/schemas/primitives'
+import { emptyCount, merge } from '../backup/records'
 import { timesProblem } from './timer'
 
 // Isolated synthetic store. It is deliberately outside the approved ritmo-health
@@ -130,6 +131,28 @@ export async function openFastingPreview(now: () => number = Date.now) {
       await drafts.put(validate(fastDraftSchema, { ...draft, id: 'editor' }))
     }),
     discardDraft: () => run('rw', () => drafts.delete('editor')),
+    /** Records that would overlap another one, or be a second ongoing fast, are left out. */
+    restore: (sessions: readonly FastSession[], replace: boolean, write: boolean) => run('rw', async () => {
+      const state = await read()
+      const rows = new Map([...(state.active ? [state.active] : []), ...state.history].map(row => [row.id, row]))
+      const count = emptyCount()
+      for (const session of sessions) {
+        const change = merge(rows.get(session.id), session, replace)
+        if (!('row' in change)) { count[change.result]++; continue }
+        const { row } = change
+        const others = [...rows.values()].filter(other => other.id !== row.id)
+        const end = row.endedAt === null ? null : Date.parse(row.endedAt)
+        if (timesProblem(Date.parse(row.startedAt), end, now(), others)
+          || (end === null && others.some(other => other.endedAt === null))) { count.rejected++; continue }
+        rows.set(row.id, row)
+        count[change.result]++
+        if (write) {
+          await table.put(row)
+          await forgetDraft(row.id)
+        }
+      }
+      return count
+    }),
   }
 }
 
