@@ -1,0 +1,188 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
+import type { EntryOf, JournalInput, JournalKind } from '../data/schemas/journal'
+import { fromLocalInput, toLocalInput } from '../domain/fasting/timer'
+import type { Journal } from './useJournal'
+
+export type Values = Record<string, string>
+export type Field = { name: string; label: string } & (
+  | { type: 'select'; options: readonly (readonly [string, string])[] }
+  | { type: 'checks'; options: readonly (readonly [string, string])[] }
+  | { type: 'number' | 'text' | 'textarea' }
+)
+
+export type EntryForm<K extends JournalKind> = {
+  kind: K
+  name: string
+  fields: readonly Field[]
+  blank: Values
+  toValues: (entry: EntryOf<K>) => Values
+  /** Fields of the record besides kind, instant and notes. */
+  toFields: (values: Values) => Record<string, unknown>
+}
+
+export const text = (value: string | undefined) => value?.trim() || null
+export const number = (value: string | undefined) => value?.trim() ? Number(value) : null
+export const list = (value: string | undefined) => value ? value.split(',') : []
+
+const dateTime = new Intl.DateTimeFormat('es-CO', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+export const formatInstant = (value: string) => dateTime.format(new Date(value))
+
+function Control({ field, value, onChange }: { field: Field; value: string; onChange: (value: string) => void }) {
+  if (field.type === 'checks') {
+    const chosen = list(value)
+    return (
+      <fieldset className="profile-options">
+        <legend>{field.label}</legend>
+        <div className="flex flex-wrap gap-2">
+          {field.options.map(([key, label]) => (
+            <label className="choice" key={key}>
+              <input type="checkbox" checked={chosen.includes(key)} onChange={event => onChange(
+                (event.target.checked ? [...chosen, key] : chosen.filter(item => item !== key)).join(','))} />
+              {label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )
+  }
+  return (
+    <label className="profile-field">{field.label}
+      {field.type === 'select' ? (
+        <select value={value} onChange={event => onChange(event.target.value)}>
+          {field.options.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      ) : field.type === 'textarea' ? (
+        <textarea rows={2} maxLength={4000} value={value} onChange={event => onChange(event.target.value)} />
+      ) : field.type === 'number' ? (
+        <input type="number" inputMode="decimal" step="any" value={value} onChange={event => onChange(event.target.value)} />
+      ) : (
+        <input maxLength={120} value={value} onChange={event => onChange(event.target.value)} />
+      )}
+    </label>
+  )
+}
+
+/** Add, edit and delete records of one kind. The open form is kept as a local draft. */
+export function EntryList<K extends JournalKind>({ form, journal, rows, summarize, addLabel, empty }: {
+  form: EntryForm<K>; journal: Journal; rows: EntryOf<K>[]
+  summarize: (entry: EntryOf<K>) => ReactNode; addLabel: string; empty: string
+}) {
+  const draft = journal.data!.drafts.find(row => row.kind === form.kind) ?? null
+  const [adding, setAdding] = useState(false)
+  const [problem, setProblem] = useState('')
+  const [deleting, setDeleting] = useState<EntryOf<K> | null>(null)
+  const [count, setCount] = useState(5)
+  const open = adding || draft !== null
+  // Opening a form does not create a draft; the first change does.
+  const [initialAt, setInitialAt] = useState('')
+  const all = journal.data!.entries.filter(row => row.kind === form.kind) as EntryOf<K>[]
+  const edited = draft?.entryId ? all.find(row => row.id === draft.entryId) : undefined
+  const values = draft?.values ?? { ...form.blank, at: initialAt, notes: '' }
+
+  function change(name: string, value: string) {
+    setProblem('')
+    journal.keepDraft({
+      kind: form.kind, entryId: draft?.entryId ?? null, revision: draft?.revision ?? null,
+      values: { ...values, [name]: value },
+    })
+  }
+  function close() {
+    setAdding(false)
+    setProblem('')
+    journal.dropDraft(form.kind)
+  }
+  async function save() {
+    const at = fromLocalInput(values.at ?? '', edited?.at ?? null)
+    if (!Number.isFinite(at)) { setProblem('Indica una fecha y hora completas.'); return }
+    const input = {
+      ...form.toFields(values), kind: form.kind, at: new Date(at).toISOString(), notes: text(values.notes),
+    } as JournalInput
+    const editing = draft?.entryId ? { id: draft.entryId, revision: draft.revision! } : null
+    if (await journal.write(store => store.save(input, editing), 'Guardado en este dispositivo.')) setAdding(false)
+  }
+
+  return (
+    <div className="space-y-3">
+      {!open && (
+        <PrimaryButton disabled={journal.busy} onClick={() => { setInitialAt(toLocalInput(new Date().toISOString())); setAdding(true) }}>
+          {addLabel}
+        </PrimaryButton>
+      )}
+      {open && (
+        <form className="space-y-3" noValidate aria-label={form.name} onSubmit={event => { event.preventDefault(); void save() }}>
+          <fieldset className="space-y-3" disabled={journal.busy}>
+            <p className="font-medium">{draft?.entryId ? 'Editar registro' : 'Nuevo registro'}</p>
+            {form.fields.map(field => (
+              <Control key={field.name} field={field} value={values[field.name] ?? ''} onChange={value => change(field.name, value)} />
+            ))}
+            <label className="profile-field">Fecha y hora
+              <input type="datetime-local" value={values.at ?? ''} max={toLocalInput(new Date().toISOString())}
+                onChange={event => change('at', event.target.value)} />
+            </label>
+            <Control field={{ name: 'notes', label: 'Notas (opcional)', type: 'textarea' }} value={values.notes ?? ''}
+              onChange={value => change('notes', value)} />
+            {problem && <p role="alert">{problem}</p>}
+            {draft && <p className="text-muted">{journal.storing ? 'Guardando borrador…' : 'Borrador guardado en este dispositivo.'}</p>}
+            <div className="flex flex-wrap gap-2">
+              <PrimaryButton type="submit">Guardar</PrimaryButton>
+              <SecondaryButton onClick={close}>Descartar</SecondaryButton>
+            </div>
+          </fieldset>
+        </form>
+      )}
+      {rows.length === 0 ? <p>{empty}</p> : (
+        <ol className="fast-history" aria-label={`Registros: ${form.name}`}>
+          {rows.slice(0, count).map(row => (
+            <li key={row.id} className="space-y-2">
+              <div>
+                <div>{summarize(row)}</div>
+                <p className="text-muted">{formatInstant(row.at)}</p>
+                {row.notes && <p>{row.notes}</p>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <SecondaryButton disabled={journal.busy || open} aria-label={`Editar ${form.name} del ${formatInstant(row.at)}`}
+                  onClick={() => journal.keepDraft({
+                    kind: form.kind, entryId: row.id, revision: row.revision,
+                    values: { ...form.toValues(row), at: toLocalInput(row.at), notes: row.notes ?? '' },
+                  })}>Editar</SecondaryButton>
+                <SecondaryButton disabled={journal.busy} aria-label={`Borrar ${form.name} del ${formatInstant(row.at)}`}
+                  onClick={() => setDeleting(row)}>Borrar</SecondaryButton>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.length > count && <SecondaryButton onClick={() => setCount(count + 10)}>Ver más</SecondaryButton>}
+      {deleting && <ConfirmDialog title="¿Borrar este registro?"
+        detail={`Se eliminará el registro del ${formatInstant(deleting.at)}. No se puede recuperar.`}
+        keepLabel="Conservar" confirmLabel="Sí, borrar" keep={() => setDeleting(null)} confirm={() => {
+          const row = deleting
+          setDeleting(null)
+          void journal.write(store => store.remove({ id: row.id, revision: row.revision }), 'Registro borrado.')
+        }} />}
+    </div>
+  )
+}
+
+export function ConfirmDialog({ title, detail, keepLabel, confirmLabel, keep, confirm }: {
+  title: string; detail: string; keepLabel: string; confirmLabel: string; keep: () => void; confirm: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    return () => element.close()
+  }, [])
+  return (
+    <dialog ref={dialog} className="change-dialog space-y-4" aria-labelledby="confirm-title"
+      onCancel={event => { event.preventDefault(); keep() }}>
+      <h2 id="confirm-title">{title}</h2>
+      <p>{detail}</p>
+      <div className="flex flex-wrap gap-2">
+        <SecondaryButton autoFocus onClick={keep}>{keepLabel}</SecondaryButton>
+        <PrimaryButton onClick={confirm}>{confirmLabel}</PrimaryButton>
+      </div>
+    </dialog>
+  )
+}

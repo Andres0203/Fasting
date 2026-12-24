@@ -1,0 +1,96 @@
+import { beverageTypes, measureTypes, symptomTypes, triggerTypes } from '../data/schemas/journal'
+import { list, number, text, type EntryForm } from './EntryList'
+
+export const beverageLabels: Record<typeof beverageTypes[number], string> = {
+  water: 'Agua', sparkling: 'Agua con gas', soda_sugar: 'Gaseosa azucarada', soda_zero: 'Gaseosa sin azúcar',
+  juice: 'Jugo', coffee: 'Café', tea: 'Té', milk: 'Bebida con leche', sports: 'Bebida deportiva', other: 'Otra',
+}
+export const measureLabels: Record<typeof measureTypes[number], string> = {
+  waist: 'Cintura', hip: 'Cadera', chest: 'Pecho', arm: 'Brazo', thigh: 'Muslo',
+}
+export const triggerLabels: Record<typeof triggerTypes[number], string> = {
+  stress: 'Estrés', fatigue: 'Fatiga', boredom: 'Aburrimiento', restriction: 'Restricción',
+  coffee: 'Café', alcohol: 'Alcohol', other: 'Otro',
+}
+export const symptomLabels: Record<typeof symptomTypes[number], string> = {
+  bloating: 'Distensión', gas: 'Gases', pain: 'Dolor abdominal', diarrhea: 'Diarrea', constipation: 'Estreñimiento',
+  urgency: 'Urgencia intestinal', nausea: 'Náuseas', reflux: 'Reflujo',
+}
+
+const range = (from: number, to: number) => [['', 'Sin indicar'] as const,
+  ...Array.from({ length: to - from + 1 }, (_, index) => [String(from + index), String(from + index)] as const)]
+const optional = (value: number | string | null) => String(value ?? '')
+
+export const beverageForm: EntryForm<'beverage'> = {
+  kind: 'beverage', name: 'bebida',
+  fields: [
+    { name: 'type', label: 'Tipo de bebida', type: 'select', options: Object.entries(beverageLabels) },
+    { name: 'volume', label: 'Volumen en ml', type: 'number' },
+  ],
+  blank: { type: 'water', volume: '' },
+  toValues: row => ({ type: row.type, volume: String(row.volumeMl) }),
+  toFields: values => ({ type: values.type, volumeMl: number(values.volume) }),
+}
+
+export const weightForm: EntryForm<'weight'> = {
+  kind: 'weight', name: 'peso',
+  fields: [{ name: 'value', label: 'Peso en kg', type: 'number' }],
+  blank: { value: '' },
+  toValues: row => ({ value: String(row.value) }),
+  toFields: values => ({ value: number(values.value) }),
+}
+
+export const measureForm: EntryForm<'measure'> = {
+  kind: 'measure', name: 'medida',
+  fields: [
+    { name: 'type', label: 'Medida', type: 'select', options: Object.entries(measureLabels) },
+    { name: 'value', label: 'Valor en cm', type: 'number' },
+  ],
+  blank: { type: 'waist', value: '' },
+  toValues: row => ({ type: row.type, value: String(row.value) }),
+  toFields: values => ({ type: values.type, value: number(values.value) }),
+}
+
+export const moodForm: EntryForm<'mood'> = {
+  kind: 'mood', name: 'hambre o ansiedad',
+  fields: [
+    { name: 'hunger', label: 'Hambre física (1 a 5)', type: 'select', options: range(1, 5) },
+    { name: 'anxiety', label: 'Ansiedad o impulso de comer (1 a 5)', type: 'select', options: range(1, 5) },
+    { name: 'emotion', label: 'Emoción (opcional)', type: 'text' },
+    { name: 'context', label: 'Contexto (opcional)', type: 'text' },
+    { name: 'foods', label: 'Alimentos (opcional)', type: 'text' },
+    { name: 'triggers', label: 'Posibles desencadenantes', type: 'checks', options: Object.entries(triggerLabels) },
+    { name: 'strategy', label: 'Qué hiciste (opcional)', type: 'text' },
+    { name: 'outcome', label: 'Cómo resultó (opcional)', type: 'text' },
+  ],
+  blank: { hunger: '', anxiety: '', emotion: '', context: '', foods: '', triggers: '', strategy: '', outcome: '' },
+  toValues: row => ({
+    hunger: optional(row.hunger), anxiety: optional(row.anxiety), emotion: optional(row.emotion),
+    context: optional(row.context), foods: optional(row.foods), triggers: row.triggers.join(','),
+    strategy: optional(row.strategy), outcome: optional(row.outcome),
+  }),
+  toFields: values => ({
+    hunger: number(values.hunger), anxiety: number(values.anxiety), emotion: text(values.emotion),
+    context: text(values.context), foods: text(values.foods), triggers: list(values.triggers),
+    strategy: text(values.strategy), outcome: text(values.outcome),
+  }),
+}
+
+export const digestionForm: EntryForm<'digestion'> = {
+  kind: 'digestion', name: 'digestión',
+  fields: [
+    { name: 'symptoms', label: 'Síntomas', type: 'checks', options: Object.entries(symptomLabels) },
+    { name: 'intensity', label: 'Intensidad (0 a 10)', type: 'select', options: range(0, 10) },
+    { name: 'duration', label: 'Duración en minutos (opcional)', type: 'number' },
+    { name: 'bristol', label: 'Escala de Bristol (opcional)', type: 'select', options: range(1, 7) },
+  ],
+  blank: { symptoms: '', intensity: '', duration: '', bristol: '' },
+  toValues: row => ({
+    symptoms: row.symptoms.join(','), intensity: optional(row.intensity),
+    duration: optional(row.durationMinutes), bristol: optional(row.bristol),
+  }),
+  toFields: values => ({
+    symptoms: list(values.symptoms), intensity: number(values.intensity),
+    durationMinutes: number(values.duration), bristol: number(values.bristol),
+  }),
+}
