@@ -296,3 +296,12 @@ html { scroll-padding-block-end: 8rem; }
 
 /* An empty live region stays for announcements without taking space. */
 [role="status"]:empty { margin: 0 !important; }
+
+.water-glass.spilling .drop { animation: drip 1.4s ease-in infinite; }
+.water-glass .drop.late { animation-delay: .7s; }
+@keyframes drip { from { transform: translateY(0); opacity: 1; } to { transform: translateY(40px); opacity: 0; } }
+.caution { border-inline-start: 4px solid var(--water); padding-inline-start: .75rem; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) {
+  .water-glass .wave, .water-glass .drop { animation: none !important; }
+  .water-glass .level { transition: none; }
+}

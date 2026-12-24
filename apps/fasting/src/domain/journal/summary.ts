@@ -8,6 +8,19 @@ import { toLocalInput } from '../fasting/timer'
  */
 export const recommendedGoalMl = (sex: 'male' | 'female' | null) => sex === 'male' ? 2000 : 1600
 
+/**
+ * Healthy kidneys clear roughly 800 to 1000 ml of water per hour; drinking faster can lower blood
+ * sodium. No official daily upper limit was found, so the caution looks at the last hour only.
+ */
+export const hourlyCautionMl = 800
+
+export function lastHourMl(rows: readonly EntryOf<'beverage'>[], now: number) {
+  return rows.reduce((sum, row) => {
+    const age = now - Date.parse(row.at)
+    return age >= 0 && age < 3_600_000 ? sum + row.volumeMl : sum
+  }, 0)
+}
+
 export const localDay = (instant: string) => toLocalInput(instant).slice(0, 10)
 
 export function hydrationTotals(entries: readonly EntryOf<'beverage'>[], day: string) {
