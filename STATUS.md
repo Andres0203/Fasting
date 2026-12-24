@@ -88,5 +88,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Análisis con IA de patrones y comidas escritas — integrado (PR #30)
 [Registro](docs/tasks/2.9-analisis-ia.md). El servidor debe publicarse de nuevo.
 
-## Cocina básica — en revisión
+## Cocina básica — integrada (PR #31)
 [Registro](docs/tasks/3.0-cocina-basica.md).
