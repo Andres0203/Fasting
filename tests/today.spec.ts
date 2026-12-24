@@ -4,6 +4,12 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 
 const start = new Date('2030-01-10T20:00:00-05:00')
 
+/** The history is folded until asked for. */
+async function openHistory(page: import('@playwright/test').Page) {
+  const fold = page.locator('details', { has: page.getByRole('heading', { name: 'Historial de ayunos' }) })
+  if (!await fold.evaluate(element => (element as HTMLDetailsElement).open)) await fold.locator('summary').click()
+}
+
 test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza y guarda historial', async ({ page, context, baseURL }) => {
   const external: string[] = []
   context.on('request', request => { if (new URL(request.url()).origin !== baseURL) external.push(request.url()) })
@@ -44,13 +50,16 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
   await returned.getByRole('button', { name: 'Finalizar ayuno' }).click()
   await expect(returned.getByText('Ayuno guardado en el historial.')).toBeVisible()
   const history = returned.getByRole('list', { name: 'Historial de ayunos' })
+  await openHistory(returned)
   await expect(history.getByRole('listitem')).toHaveCount(1)
   await expect(history).toContainText('5 h 00 min')
   await expect(history).toContainText('Orientativo: 14 h')
   await returned.reload()
+  await openHistory(returned)
   await expect(history.getByRole('listitem')).toHaveCount(1)
 
   // An unsaved edit of a record survives closing the app, still offline.
+  await openHistory(returned)
   await history.getByRole('button', { name: /^Editar ayuno/ }).click()
   await returned.getByLabel('Inicio del ayuno').fill('2030-01-10T17:00')
   await expect(returned.getByText('Borrador guardado en este dispositivo.', { exact: false })).toBeVisible()
@@ -67,12 +76,15 @@ test('temporizador: inicia, sobrevive al cierre sin conexión, corrige, finaliza
 
   // A date field changed without any event is still saved.
   await history.getByRole('button', { name: /^Editar ayuno/ }).click()
+  // Let the screen settle: a redraw after opening would put the stored value back.
+  await returned.waitForTimeout(500)
   await returned.getByLabel('Inicio del ayuno').evaluate((input: HTMLInputElement) => { input.value = '2030-01-10T16:00' })
   await returned.getByRole('button', { name: 'Guardar cambios' }).click()
   await expect(history).toContainText('7 h 00 min')
 
   await history.getByRole('button', { name: /^Borrar ayuno/ }).click()
   await returned.getByRole('dialog', { name: '¿Borrar este registro?' }).getByRole('button', { name: 'Sí, borrar' }).click()
+  await openHistory(returned)
   await expect(returned.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()
   expect(external).toEqual([])
 })
@@ -85,12 +97,14 @@ test('deshace una finalización y cierra con otra hora un ayuno olvidado', async
   await page.getByRole('button', { name: 'Finalizar ayuno' }).click()
   await page.getByRole('button', { name: 'Deshacer finalización' }).click()
   await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
+  await openHistory(page)
   await expect(page.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()
 
   await context.clock.setSystemTime(new Date(start.getTime() + 30 * 3_600_000))
   await page.getByRole('button', { name: 'Finalizar con otra hora' }).click()
   await page.getByLabel('Final del ayuno').fill('2030-01-11T10:00')
   await page.getByRole('button', { name: 'Finalizar a esa hora' }).click()
+  await openHistory(page)
   await expect(page.getByRole('list', { name: 'Historial de ayunos' })).toContainText('13 h')
 })
 
@@ -116,6 +130,7 @@ test('reutiliza el perfil, permite cancelar y respeta el ayuno desactivado', asy
   await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Cancelar ayuno' }).click()
   await dialog.getByRole('button', { name: 'Sí, cancelar ayuno' }).click()
+  await openHistory(page)
   await expect(page.getByText('Aquí aparecerán los ayunos que finalices.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Ayuno y horarios' }).click()
@@ -171,4 +186,41 @@ test('resume el día en Hoy y se actualiza al registrar', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
+test('cuenta la ventana de alimentación, resume la semana y permite editar desde el resumen', async ({ page, context }) => {
+  await context.clock.install({ time: start })
+  await page.goto('/')
+  await page.getByRole('combobox', { name: 'Duración orientativa' }).selectOption('840')
+  await page.getByRole('button', { name: 'Iniciar ayuno' }).click()
+  await expect(page.getByRole('heading', { name: 'Ayuno en curso', exact: true })).toBeVisible()
+  await context.clock.setSystemTime(new Date(start.getTime() + 3_600_000))
+  await page.getByRole('button', { name: 'Finalizar ayuno' }).click()
+  await context.clock.setSystemTime(new Date(start.getTime() + 3 * 3_600_000))
+  await expect(page.getByRole('timer', { name: 'Tiempo desde el último ayuno' })).toHaveText(/^02:00:\d\d$/)
+  await expect(page.getByText('ventana de alimentación', { exact: true })).toBeVisible()
+
+  await expect(page.getByRole('button', { name: /^Editar ayuno del/ })).toBeHidden()
+  const summary = page.getByRole('region', { name: 'Tu día' })
+  await summary.getByRole('button', { name: 'Editar ayuno de hoy' }).click()
+  await expect(page.getByRole('button', { name: /^Editar ayuno del/ })).toBeVisible()
+
+  await summary.getByRole('button', { name: 'Semana' }).click()
+  const week = page.getByRole('region', { name: 'Tu semana' })
+  await expect(week).toContainText('1 · promedio 1 h 00 min')
+  await week.getByText('Día por día').click()
+  // The list stays open while the clock keeps running.
+  await context.clock.runFor(3_000)
+  await expect(week.getByRole('list', { name: 'Día por día' })).toContainText('Ayuno 1 h 00 min')
+
+  await week.getByRole('button', { name: 'Día', exact: true }).click()
+  await summary.getByRole('link', { name: 'Editar sueño' }).click()
+  const sleep = page.getByRole('region', { name: 'Sueño' })
+  await sleep.getByRole('button', { name: 'Registrar sueño' }).click()
+  await sleep.getByLabel('Hora de acostarte').fill('2030-01-09T23:00')
+  await sleep.getByLabel('Hora de despertar').fill('2030-01-10T06:30')
+  await sleep.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(sleep.getByRole('listitem')).toContainText('7 h 30 min')
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Tu día' })).toContainText('7 h 30 min')
 })

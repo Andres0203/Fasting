@@ -331,3 +331,23 @@ fieldset { min-width: 0; }
 .file-button { cursor: pointer; }
 .file-button:focus-within { outline: 2px solid var(--text-primary); outline-offset: 2px; }
 .meal-preview { display: block; max-width: 100%; max-height: 16rem; border-radius: 1rem; }
+
+/* Time since the last fast: a warm ring, visible from the first second, so it never reads as fasting. */
+.fast-ring.eating { --eating-track: #e2cdb0; --eating-arc: #8a6d4b; }
+.fast-ring.eating circle { stroke: var(--eating-track); }
+.fast-ring.eating circle + circle { stroke: var(--eating-arc); }
+:root[data-theme="dark"] .fast-ring.eating { --eating-track: #5e4d38; --eating-arc: #d9bc93; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fast-ring.eating { --eating-track: #5e4d38; --eating-arc: #d9bc93; } }
+
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.card-head > h2 { margin-inline-end: auto; }
+.round-action { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: .5rem; }
+
+.period-tabs { display: flex; gap: .25rem; }
+.period-tabs button { flex: 1; min-height: 44px; border: 1px solid var(--accent); border-radius: 999px; font-weight: 500; }
+.period-tabs button[aria-pressed="true"] { background: var(--text-primary); color: var(--background); }
+
+.summary-row { display: flex; align-items: center; gap: .5rem; }
+.summary-row > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
+.summary-row > .round-action { flex: none; }
+.summary-gap { flex: none; width: 44px; }

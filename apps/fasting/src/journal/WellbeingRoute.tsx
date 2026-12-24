@@ -1,12 +1,13 @@
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import { EntryList } from './EntryList'
-import { digestionForm, digestionSummary, moodForm, triggerLabels } from './forms'
+import { digestionForm, digestionSummary, moodForm, sleepForm, triggerLabels } from './forms'
+import { minutesLabel } from '../domain/journal/summary'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
 
 export default function WellbeingRoute({ applyAppearance }: { applyAppearance: ApplyAppearance }) {
   const journal = useJournal()
-  useDisplay(applyAppearance)
+  const showSleep = useDisplay(applyAppearance)?.visible('sleep') ?? false
   const data = journal.data
   return (
     <>
@@ -14,6 +15,14 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
       <p role="status">{journal.notice}</p>
       {data ? (
         <>
+          <GlassCard className="space-y-4" aria-labelledby="sleep-heading">
+            <h2 id="sleep-heading">Sueño</h2>
+            <EntryList form={sleepForm} journal={journal} rows={data.entries.filter(row => row.kind === 'sleep')}
+              addLabel="Registrar sueño" empty="Sin registros de sueño."
+              summarize={row => <p className="font-medium">{showSleep
+                ? [minutesLabel((Date.parse(row.at) - Date.parse(row.bedAt)) / 60_000), row.quality && `calidad ${row.quality}/5`].filter(Boolean).join(' · ')
+                : 'Sueño registrado'}</p>} />
+          </GlassCard>
           <GlassCard className="space-y-4" aria-labelledby="mood-heading">
             <h2 id="mood-heading">Hambre y ansiedad</h2>
             <p>Comer con regularidad está bien; no necesitas prolongar un ayuno. Si el hambre intensa, la ansiedad

@@ -111,7 +111,7 @@ export default function Hydration({ applyAppearance }: { applyAppearance: ApplyA
                   <p>{goal === null ? 'en bebidas hoy'
                     : totals.total >= goal ? `Meta de ${ml.format(goal)} ml alcanzada`
                       : `de ${ml.format(goal)} ml hoy`}</p>
-                  <p className="text-muted">Agua simple: {ml.format(totals.water)} ml</p>
+                  <p>Agua simple: {ml.format(totals.water)} ml</p>
                 </div>
               </div>
             ) : <p>Cifras de hidratación ocultas. Puedes seguir registrando.</p>}

@@ -1,4 +1,5 @@
 import type { EntryOf, JournalEntry } from '../../data/schemas/journal'
+import type { FastSession } from '../../data/schemas/fast-session'
 import { toLocalInput } from '../fasting/timer'
 
 /**
@@ -65,5 +66,75 @@ export function daySummary(entries: readonly JournalEntry[], day: string) {
     symptoms: symptoms.length > 1 ? symptoms.filter(key => key !== 'none') : symptoms,
     hunger: moods.find(row => row.hunger !== null)?.hunger ?? null,
     anxiety: moods.find(row => row.anxiety !== null)?.anxiety ?? null,
+  }
+}
+
+export function minutesLabel(minutes: number) {
+  const whole = Math.round(minutes)
+  return `${Math.floor(whole / 60)} h ${String(whole % 60).padStart(2, '0')} min`
+}
+
+/** The last `count` local days, newest first, ending at `today` (YYYY-MM-DD). */
+export function lastDays(today: string, count: number) {
+  const [year, month, date] = today.split('-').map(Number)
+  return Array.from({ length: count }, (_, index) => toLocalInput(new Date(year, month - 1, date - index, 12).toISOString()).slice(0, 10))
+}
+
+const average = (values: number[]) => values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length
+
+/** Average clock time. Averaged on the circle so 23:00 and 01:00 give midnight, not noon. */
+export function usualTime(instants: readonly string[]) {
+  if (instants.length === 0) return null
+  let x = 0
+  let y = 0
+  for (const instant of instants) {
+    const date = new Date(instant)
+    const angle = (date.getHours() * 60 + date.getMinutes()) / 1440 * 2 * Math.PI
+    x += Math.cos(angle)
+    y += Math.sin(angle)
+  }
+  if (Math.hypot(x, y) / instants.length < 1e-6) return null
+  const minutes = Math.round((Math.atan2(y, x) / (2 * Math.PI) * 1440 + 1440)) % 1440
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+}
+
+const span = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 60_000
+
+/** Facts of several days, for the person to see patterns. Averages only use days with that record. */
+export function periodSummary(entries: readonly JournalEntry[], fasts: readonly FastSession[], today: string, count: number) {
+  const days = lastDays(today, count).map(date => {
+    const summary = daySummary(entries, date)
+    const meals = entries.filter(row => row.kind === 'meal' && localDay(row.at) === date).map(row => row.at)
+      .sort((a, b) => Date.parse(a) - Date.parse(b))
+    const nights = entries.filter(row => row.kind === 'sleep').filter(row => localDay(row.at) === date)
+    const ended = fasts.filter(row => row.endedAt !== null && localDay(row.endedAt) === date)
+    return {
+      date, ...summary,
+      firstMeal: meals[0], lastMeal: meals.at(-1),
+      nights,
+      sleepMinutes: nights.length === 0 ? null : nights.reduce((sum, row) => sum + span(row.bedAt, row.at), 0),
+      fastMinutes: ended.length === 0 ? null : Math.max(...ended.map(row => span(row.startedAt, row.endedAt!))),
+      fasts: ended.length,
+    }
+  }).filter(day => day.meals || day.drinksMl || day.symptoms.length || day.hunger !== null || day.anxiety !== null
+    || day.nights.length || day.fasts)
+  const some = <T>(values: (T | null | undefined)[]) => values.filter((value): value is T => value != null)
+  const symptoms = new Map<(typeof days)[number]['symptoms'][number], number>()
+  for (const day of days) for (const key of day.symptoms) symptoms.set(key, (symptoms.get(key) ?? 0) + 1)
+  const nights = days.flatMap(day => day.nights)
+  const kcal = some(days.map(day => day.kcal))
+  return {
+    days,
+    fasts: days.reduce((sum, day) => sum + day.fasts, 0),
+    fastMinutes: average(some(days.map(day => day.fastMinutes))),
+    meals: average(days.map(day => day.meals).filter(Boolean)),
+    firstMeal: usualTime(some(days.map(day => day.firstMeal))),
+    lastMeal: usualTime(some(days.map(day => day.lastMeal))),
+    kcal: kcal.length === 0 ? null : { min: average(kcal.map(row => row.min))!, max: average(kcal.map(row => row.max))! },
+    drinksMl: average(days.map(day => day.drinksMl).filter(Boolean)),
+    sleepMinutes: average(some(days.map(day => day.sleepMinutes))),
+    bedTime: usualTime(nights.map(row => row.bedAt)),
+    wakeTime: usualTime(nights.map(row => row.at)),
+    symptoms: [...symptoms].sort((a, b) => b[1] - a[1]),
   }
 }

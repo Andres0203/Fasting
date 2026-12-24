@@ -197,7 +197,7 @@ test('manifest, fuentes locales y rutas offline tras primera carga', async ({ pa
   expect(precache.every((path) => /\.(html|css|js|woff2|png|webmanifest)$/.test(path))).toBe(true)
 
   await context.setOffline(true)
-  await page.getByRole('link', { name: 'Comidas' }).click()
+  await page.getByRole('link', { name: 'Comidas', exact: true }).click()
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Comidas', exact: true })).toBeVisible()
   const fontCounts = await page.evaluate(async () => Promise.all([

@@ -142,3 +142,27 @@ it('resume el día sin mezclar otros días ni puntuar lo registrado', async () =
   })
   expect(daySummary([], '2030-01-10')).toMatchObject({ meals: 0, kcal: null, drinksMl: 0, symptoms: [] })
 })
+
+it('promedia la semana solo con los días registrados y las horas alrededor de medianoche', async () => {
+  const { periodSummary, usualTime } = await import('../apps/fasting/src/domain/journal/summary')
+  const { backupReminder } = await import('../apps/fasting/src/domain/backup/reminder')
+  const at = (day: number, hour: number) => new Date(2030, 0, day, hour).toISOString()
+  expect(usualTime([at(1, 23), at(2, 1)])).toBe('00:00')
+  const rows = [
+    { kind: 'meal', at: at(10, 8), kcalMin: 200, kcalMax: 300 },
+    { kind: 'meal', at: at(10, 20), kcalMin: null, kcalMax: null },
+    { kind: 'sleep', at: at(10, 6), bedAt: at(9, 22), quality: null },
+    { kind: 'meal', at: at(8, 10), kcalMin: 400, kcalMax: 500 },
+    { kind: 'meal', at: at(1, 10), kcalMin: 900, kcalMax: 900 },
+  ] as unknown as Parameters<typeof periodSummary>[0]
+  expect(periodSummary(rows, [], '2030-01-10', 7)).toMatchObject({
+    meals: 1.5, firstMeal: '09:00', kcal: { min: 300, max: 400 }, sleepMinutes: 480, bedTime: '22:00', drinksMl: null, fasts: 0,
+  })
+  expect(periodSummary(rows, [], '2030-01-10', 7).days.map(day => day.date)).toEqual(['2030-01-10', '2030-01-08'])
+  const now = Date.parse(at(20, 12))
+  expect(backupReminder(null, null, now)).toBeNull()
+  expect(backupReminder(at(18, 12), null, now)).toBeNull()
+  expect(backupReminder(at(1, 12), null, now)).toContain('Aún no')
+  expect(backupReminder(at(1, 12), at(19, 12), now)).toBeNull()
+  expect(backupReminder(at(1, 12), at(10, 12), now)).toContain('10 días')
+})
