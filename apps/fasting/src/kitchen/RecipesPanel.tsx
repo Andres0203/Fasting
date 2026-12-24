@@ -5,6 +5,8 @@ import type { KitchenOf } from '../data/schemas/kitchen'
 import { recipesSchema, type Recipe, type Recipes } from '../data/schemas/recipes'
 import { plain } from '../domain/journal/known-meals'
 import { flagged } from '../domain/kitchen/plan'
+import { recipesRequest, restrictions } from '../domain/kitchen/recipes'
+import { latestAnswer } from '../journal/latest-answer'
 import { mealLabels } from '../journal/forms'
 import { loadCamera, suggestRecipes } from '../journal/meal-camera'
 import { dayLabel } from '../journal/PeriodTabs'
@@ -15,9 +17,17 @@ import type { Kitchen } from './useKitchen'
 // The last suggestions stay on the device so a paid answer is not lost by leaving the screen.
 const key = 'ritmo-recipes'
 
-function loadLast(): Recipes | null {
+const ask = latestAnswer()
+
+type Last = Recipes & { under: string | null }
+
+function loadLast(): Last | null {
   try {
-    return recipesSchema.safeParse(JSON.parse(localStorage.getItem(key) ?? 'null')).data ?? null
+    const value = JSON.parse(localStorage.getItem(key) ?? 'null') as { under?: unknown } | null
+    const { under, ...answer } = value ?? {}
+    const parsed = recipesSchema.safeParse(answer)
+    // Answers kept by earlier versions do not say under which restrictions they were asked.
+    return parsed.success ? { ...parsed.data, under: typeof under === 'string' ? under : null } : null
   } catch {
     return null
   }
@@ -97,21 +107,22 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
   const config = loadCamera()
   const records = kitchen.records!
   const saved = records.filter(row => row.kind === 'recipe')
-  const pantry = records.flatMap(row => row.kind === 'pantry' ? [row.name] : []).slice(0, 120)
+  const request = recipesRequest(records, meal, extras)
+  const { pantry } = request
   const same = (recipe: Recipe) => saved.find(row => plain(row.recipe.title) === plain(recipe.title)) ?? null
 
   async function suggest() {
     if (working) return
     setWorking(true)
     setProblem('')
+    const isLatest = ask()
     try {
-      const found = await suggestRecipes(config!, {
-        meal, extras, pantry, diet: tastes?.diet ?? null, likes: tastes?.likes ?? '', dislikes: tastes?.dislikes ?? '',
-        allergies: tastes?.allergies ?? '', excluded: tastes?.excluded ?? '',
-      })
-      setLast(found)
-      setAsking(false)
-      localStorage.setItem(key, JSON.stringify(found))
+      const found = { ...await suggestRecipes(config!, request), under: restrictions(request) }
+      if (isLatest()) {
+        setLast(found)
+        setAsking(false)
+        localStorage.setItem(key, JSON.stringify(found))
+      }
     } catch (error) {
       setProblem((error as Error).message)
     }
@@ -148,6 +159,10 @@ export function RecipesPanel({ kitchen, tastes, today }: { kitchen: Kitchen; tas
         )}
       {problem && <p role="alert">{problem}</p>}
       <p className="text-muted">La IA puede equivocarse con las alergias: revisa siempre ingredientes y etiquetas.</p>
+      {last?.under && last.under !== restrictions(request) && fresh.length > 0 && (
+        <p className="caution" role="alert">Estas propuestas se pidieron antes de cambiar tus alergias, exclusiones o
+          tipo de alimentación. Pide otras.</p>
+      )}
       {last && last.note && <p>{last.note}</p>}
       {fresh.length > 0 && (
         <>

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createBackup, readBackup, restoreBackup } from '../apps/fasting/src/domain/backup/backup'
+import { createBackup, mixingRisk, readBackup, restoreBackup } from '../apps/fasting/src/domain/backup/backup'
 import { openFastingPreview } from '../apps/fasting/src/domain/fasting/preview'
 import { openJournalPreview } from '../apps/fasting/src/domain/journal/preview'
 import { openProfilePreview } from '../apps/fasting/src/domain/profile/preview'
@@ -109,4 +109,25 @@ it('recupera el perfil y el objetivo sobre un perfil recién creado, sin pisar u
   profile = await openProfilePreview()
   expect(await profile.goalKg()).toBe(65)
   profile.close()
+}, 30_000)
+
+it('distingue la copia propia de la de otra instalación antes de mezclar', async () => {
+  const saved = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) })
+  await seed()
+  const mine = await readBackup(await createBackup('', () => time), '')
+  expect(mine.owner).toBeTruthy()
+  expect(await mixingRisk(mine)).toBeNull()
+
+  // Another person's installation, with records of its own.
+  reset(); saved.clear(); await seed()
+  expect(await mixingRisk(mine)).toBe('other')
+  expect(await mixingRisk({ ...mine, owner: undefined })).toBe('unknown')
+
+  // Moving to an empty phone needs no confirmation and keeps the same identity.
+  reset(); saved.clear()
+  expect(await mixingRisk(mine)).toBeNull()
+  await restoreBackup(mine, false, true)
+  expect((await readBackup(await createBackup('', () => time), '')).owner).toBe(mine.owner)
+  expect(await mixingRisk(mine)).toBeNull()
 }, 30_000)
