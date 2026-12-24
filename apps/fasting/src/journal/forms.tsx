@@ -1,3 +1,4 @@
+import type { MealItem } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
 import { beverageTypes, mealTypes, measureTypes, symptomTypes, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
@@ -36,6 +37,17 @@ export const beverageForm: EntryForm<'beverage'> = {
   toFields: values => ({ type: values.type, volumeMl: number(values.volume) }),
 }
 
+/** The breakdown travels inside the draft as text. */
+export function mealItems(value: string | undefined): MealItem[] {
+  return value ? JSON.parse(value) as MealItem[] : []
+}
+
+/** Values of a meal form filled from an estimate. */
+export function estimateValues(items: MealItem[]) {
+  const total = (key: 'kcalMin' | 'kcalMax') => String(items.reduce((sum, item) => sum + item[key], 0))
+  return { kcalMin: total('kcalMin'), kcalMax: total('kcalMax'), items: JSON.stringify(items) }
+}
+
 export const mealForm: EntryForm<'meal'> = {
   kind: 'meal', name: 'comida',
   fields: [
@@ -45,14 +57,18 @@ export const mealForm: EntryForm<'meal'> = {
     { name: 'kcalMin', label: 'Calorías mínimas estimadas (opcional)', type: 'number' },
     { name: 'kcalMax', label: 'Calorías máximas estimadas (opcional)', type: 'number' },
   ],
-  blank: { type: '', description: '', portion: '', kcalMin: '', kcalMax: '' },
+  blank: { type: '', description: '', portion: '', kcalMin: '', kcalMax: '', items: '' },
+  // Figures worked out for one text do not carry over to another.
+  adjust: (name, values) => values.items && (name === 'description' || name === 'portion')
+    ? { ...values, items: '', kcalMin: '', kcalMax: '' } : values,
   toValues: row => ({
     type: optional(row.type), description: row.description, portion: optional(row.portion),
     kcalMin: optional(row.kcalMin), kcalMax: optional(row.kcalMax),
+    items: row.items.length ? JSON.stringify(row.items) : '',
   }),
   toFields: values => ({
     type: values.type || null, description: values.description?.trim() ?? '', portion: text(values.portion),
-    kcalMin: number(values.kcalMin), kcalMax: number(values.kcalMax),
+    kcalMin: number(values.kcalMin), kcalMax: number(values.kcalMax), items: mealItems(values.items),
   }),
 }
 

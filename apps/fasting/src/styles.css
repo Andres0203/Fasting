@@ -351,3 +351,5 @@ fieldset { min-width: 0; }
 .summary-row > div { flex: 1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .summary-row > .round-action { flex: none; }
 .summary-gap { flex: none; width: 44px; }
+
+.known-meal { width: 100%; justify-content: flex-start; text-align: start; }

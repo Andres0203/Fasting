@@ -18,6 +18,10 @@ export type EntryForm<K extends JournalKind> = {
   blank: Values
   /** Label of the record's own instant. */
   atLabel?: string
+  /** Values that stop being true when a field is typed again. */
+  adjust?: (name: string, values: Values) => Values
+  /** Help inside the form. `fill` changes several values at once. */
+  assist?: (values: Values, fill: (changes: Values) => void) => ReactNode
   toValues: (entry: EntryOf<K>) => Values
   /** Fields of the record besides kind, instant and notes. */
   toFields: (values: Values) => Record<string, unknown>
@@ -125,10 +129,13 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
   const values = draft?.values ?? { ...form.blank, ...scope, at: initialAt, notes: '' }
 
   function change(name: string, value: string) {
+    const next = { ...values, [name]: value }
+    keep(form.adjust?.(name, next) ?? next)
+  }
+  function keep(next: Values) {
     setProblem('')
     journal.keepDraft({
-      kind: form.kind, entryId: draft?.entryId ?? null, revision: draft?.revision ?? null,
-      values: { ...values, [name]: value },
+      kind: form.kind, entryId: draft?.entryId ?? null, revision: draft?.revision ?? null, values: next,
     })
   }
   function close() {
@@ -193,6 +200,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
             {form.fields.map(field => (
               <Control key={field.name} field={field} value={values[field.name] ?? ''} onChange={value => change(field.name, value)} />
             ))}
+            {form.assist?.(values, changes => keep({ ...values, ...changes }))}
             <label className="profile-field">{form.atLabel ?? 'Fecha y hora'}
               <input type="datetime-local" value={values.at ?? ''} max={toLocalInput(new Date().toISOString())}
                 onChange={event => change('at', event.target.value)} />

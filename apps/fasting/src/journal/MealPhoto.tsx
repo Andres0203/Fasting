@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { MealAnalysis } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
+import { estimateValues } from './forms'
 import { analyzeMeal, compressPhoto, forgetCamera, loadCamera, saveCamera, type CameraConfig } from './meal-camera'
 import type { Journal } from './useJournal'
 
@@ -64,14 +65,13 @@ export function MealPhoto({ journal, showCalories, heading }: { journal: Journal
   }
 
   function use(found: MealAnalysis) {
-    const total = (key: 'kcalMin' | 'kcalMax') => String(found.items.reduce((sum, item) => sum + item[key], 0))
     journal.keepDraft({
       kind: 'meal', entryId: null, revision: null,
       values: {
         type: '',
         description: found.items.map(item => item.name).join(', '),
         portion: found.items.map(item => item.portion).filter(Boolean).join(', ').slice(0, 120),
-        kcalMin: total('kcalMin'), kcalMax: total('kcalMax'),
+        ...estimateValues(found.items),
         at: toLocalInput(new Date().toISOString()), notes: '',
       },
     })
