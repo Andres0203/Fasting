@@ -61,6 +61,10 @@ test('hidratación: registro rápido, edición recuperada sin conexión, meta y 
   await card.locator('details', { hasText: 'Café × 1' }).getByRole('button', { name: /^Borrar bebida/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sí, borrar' }).click()
   await expect(card.getByText('Café × 1')).toHaveCount(0)
+
+  // iOS moves focus to the page container when the pressed button disappears: no frame around it.
+  await page.evaluate(() => document.getElementById('contenido')!.focus({ focusVisible: true } as FocusOptions))
+  await expect(page.locator('#contenido')).toHaveCSS('outline-style', 'none')
 })
 
 test('progreso: peso con tendencia y medidas, ocultables desde el perfil', async ({ page }) => {
@@ -151,8 +155,12 @@ test('comidas: registro sin conexión, borrador, búsqueda por día y borrado', 
   await card.getByRole('button', { name: 'Guardar', exact: true }).click()
   await expect(card.getByRole('listitem')).toHaveCount(1)
   await card.getByText('Buscar un día').click()
-  await card.getByLabel('Día', { exact: true }).fill('2026-01-02')
+  const picker = card.getByLabel('Día', { exact: true })
+  await picker.fill('2026-01-02')
   await expect(card.getByRole('listitem').filter({ hasText: 'Sopa' })).toBeVisible()
+  // Native iOS date controls overflow their container; they must not keep that appearance.
+  await expect(picker).toHaveCSS('appearance', 'none')
+  await expect(picker).toHaveCSS('min-width', '0px')
 
   await card.getByRole('button', { name: /^Borrar comida/ }).first().click()
   await page.getByRole('dialog').getByRole('button', { name: 'Sí, borrar' }).click()

@@ -60,7 +60,7 @@ function DurationSelect({ value, onChange }: { value: number | null; onChange: (
   return (
     <label className="profile-field duration-field"><span>Duración orientativa</span>
       <select value={value ?? ''} onChange={event => onChange(Number(event.target.value))}>
-        {value === null && <option value="">Elige una duración</option>}
+        {value === null && <option value="">Sin elegir</option>}
         {durations.map(minutes => <option key={minutes} value={minutes}>{durationLabel(minutes)}</option>)}
       </select>
     </label>
