@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import { places, type KitchenOf } from '../data/schemas/kitchen'
 import { plain } from '../domain/journal/known-meals'
+import { placeLabels } from './places'
+import { QuickAdd } from './QuickAdd'
 import type { Kitchen } from './useKitchen'
 
-const placeLabels: Record<typeof places[number], string> = { pantry: 'Despensa', fridge: 'Nevera', freezer: 'Congelador' }
 
 function AddForm({ label, submit, busy, extra }: {
   label: string; busy: boolean; extra?: React.ReactNode
@@ -85,6 +86,7 @@ export function Pantry({ kitchen }: { kitchen: Kitchen }) {
             </select>
           </label>
         )} />
+      <QuickAdd kitchen={kitchen} />
       {rows.length === 0 && <p>Anota lo que tienes en casa. No hace falta la cantidad.</p>}
       {places.map(key => {
         const here = rows.filter(row => row.place === key)
