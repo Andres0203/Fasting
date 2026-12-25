@@ -133,5 +133,5 @@ Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-lif
 ## Jardín evolutivo G05 — integrado (PR #45)
 [Registro](docs/tasks/7.1-jardin.md). Sin cambios en el servidor.
 
-## Acompañamiento G04, G06 y G07 — en revisión
-[Registro](docs/tasks/7.2-acompanamiento.md). El aviso semanal requiere publicar el servidor.
+## Acompañamiento G04, G06 y G07 — integrado (PR #46)
+[Registro](docs/tasks/7.2-acompanamiento.md). Servidor publicado de nuevo.
