@@ -62,6 +62,19 @@ export function Capybara({ mood, accessory }: CharacterProps) {
           <path className="pet-line bold" d={mood === 'caring' ? 'M78 40q10 -1 19 -7' : 'M77 39q9 -7 20 -3'} />
           <ellipse className="pet-blush" cx="80" cy="76" rx="12" ry="7" />
 
+          {accessory === 'glasses' && (
+            <g className="pet-glasses">
+              <circle cx="88" cy="55" r="15" />
+              <path d="M103 53q5 -4 11 -1M73 53l-20 -8" />
+            </g>
+          )}
+          {accessory === 'hat' && (
+            <g>
+              <path className="pet-hat pet-outline" d="M74 29q2 -24 26 -24t24 22z" />
+              <path className="pet-hat pet-outline" d="M62 30q36 -11 76 -2q2 7 -8 7q-32 -6 -62 2q-9 1 -6 -7z" />
+              <path className="pet-hat-band" d="M76 24q22 -7 46 -2" />
+            </g>
+          )}
           {accessory === 'leaf' && <path className="pet-leaf pet-outline" d="M100 29q-6 -24 22 -26q2 23 -22 26z" />}
           {accessory === 'flower' && (
             <g className="pet-flower">

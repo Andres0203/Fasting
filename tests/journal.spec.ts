@@ -815,6 +815,8 @@ test('Ritmo Life: suma lo que ya se registra, se personaliza, se apaga y se copi
   const hero = page.getByRole('region', { name: 'Tu compañero' })
   await expect(hero).toContainText('10 XP en total')
   await expect(page.getByRole('list', { name: 'Conseguidos' })).toContainText('Primer plato')
+  await expect(page.getByRole('img', { name: 'Tu jardín: etapa Semilla' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Tu jardín' })).toContainText('Crecimiento llega en el nivel 3')
   const custom = page.getByRole('region', { name: 'A tu gusto' })
   await custom.getByLabel('Personalidad').selectOption('direct')
   await expect(custom.getByLabel('Personalidad')).toHaveValue('direct')

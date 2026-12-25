@@ -129,3 +129,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Capibara animado — integrado (PR #44)
 Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-life.md). Modo avión confirmado en iPhone para PR #43.
+
+## Jardín evolutivo G05 — en revisión
+[Registro](docs/tasks/7.1-jardin.md). Sin cambios en el servidor.

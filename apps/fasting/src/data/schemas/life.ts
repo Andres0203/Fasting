@@ -6,7 +6,8 @@ import { civilDateSchema, editableMetadata, utcInstantSchema, uuidSchema } from 
 export const lifeSettingsId = '7c0e2a51-5d4b-4c58-9d55-2f6a1f0b9a03'
 export const personalities = ['calm', 'playful', 'direct', 'minimal'] as const
 export const characterIds = ['capybara'] as const
-export const accessories = ['none', 'leaf', 'scarf', 'flower'] as const
+export const accessories = ['none', 'leaf', 'scarf', 'flower', 'glasses', 'hat'] as const
+export const scenes = ['day', 'sunset', 'night'] as const
 export const pauseReasons = ['rest', 'special'] as const
 
 const common = { id: uuidSchema, ...editableMetadata }
@@ -16,6 +17,8 @@ export const lifeRecordSchema = z.discriminatedUnion('kind', [
     ...common, kind: z.literal('settings'), enabled: z.boolean(), animations: z.boolean(),
     personality: z.enum(personalities), character: z.enum(characterIds), accessory: z.enum(accessories),
     weeklyGoal: z.int().min(1).max(7),
+    /** Absent in settings saved before the garden existed. */
+    scene: z.enum(scenes).default('day'),
     /** After a restart only records created from this instant count. */
     since: utcInstantSchema.nullable(),
   }),
@@ -30,7 +33,8 @@ export type LifeSettings = LifeOf<'settings'>
 export type SettingsFields = Omit<LifeSettings, 'id' | 'revision' | 'createdAt' | 'updatedAt' | 'kind'>
 export type Personality = typeof personalities[number]
 export type Accessory = typeof accessories[number]
+export type Scene = typeof scenes[number]
 
 export const defaultSettings: SettingsFields = {
-  enabled: true, animations: true, personality: 'calm', character: 'capybara', accessory: 'none', weeklyGoal: 4, since: null,
+  enabled: true, animations: true, personality: 'calm', character: 'capybara', accessory: 'none', weeklyGoal: 4, scene: 'day', since: null,
 }
