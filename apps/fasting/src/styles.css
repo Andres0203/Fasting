@@ -425,3 +425,42 @@ fieldset { min-width: 0; }
 .day-bars.water .bar { fill: var(--water); }
 .day-bars.fast .bar { fill: var(--accent); }
 .day-bars .bar.active { stroke: var(--text-primary); stroke-width: 1.5; }
+
+/* Ritmo Life. The character uses the mineral palette; motion is small and can be switched off. */
+.life-card { display: flex; align-items: center; gap: .75rem; }
+.life-card > a { flex: none; }
+.life-card > div { min-width: 0; flex: 1; }
+.life-card .pet { width: 5.5rem; }
+.life-source { font-size: .75rem; }
+.life-hero .pet { display: block; width: 11rem; max-width: 100%; margin-inline: auto; }
+.goal-track.slim { height: .4rem; }
+.pet { overflow: visible; --fur: #a89480; --fur-dark: #86735f; --belly: #c9b8a4; }
+:root[data-theme="dark"] .pet { --fur: #8f7d6b; --fur-dark: #6f5f50; --belly: #b3a18e; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pet { --fur: #8f7d6b; --fur-dark: #6f5f50; --belly: #b3a18e; } }
+.pet-fur { fill: var(--fur); }
+.pet-dark { fill: var(--fur-dark); }
+.pet-belly { fill: var(--belly); }
+.pet-eye { fill: #292b28; }
+.pet-line { fill: none; stroke: #292b28; stroke-width: 2; stroke-linecap: round; }
+.pet-shadow { fill: var(--ambient-mineral); opacity: .6; }
+.pet-leaf { fill: var(--accent); }
+.pet-scarf { fill: var(--water); }
+.pet-flower ellipse { fill: var(--ambient-sand); }
+.pet-sparks circle { fill: var(--accent); animation: pet-twinkle 1.6s ease-in-out infinite; }
+.pet-sleep { fill: var(--text-secondary); font-size: 1rem; }
+.pet-body { transform-origin: 60px 104px; animation: pet-breathe 4s ease-in-out infinite; }
+.pet-ear { transform-box: fill-box; transform-origin: bottom; animation: pet-ear 6s ease-in-out infinite; }
+.pet-ear.late { animation-delay: .4s; }
+.pet-wave { transform-box: fill-box; transform-origin: bottom; animation: pet-wave 1.2s ease-in-out infinite; }
+.pet.happy .pet-head { animation: pet-nod 1s ease-in-out 3; transform-origin: 60px 70px; }
+.pet.resting .pet-body { animation-duration: 7s; }
+.pet.still * { animation: none !important; }
+@keyframes pet-breathe { 50% { transform: scale(1.02, .975); } }
+@keyframes pet-ear { 0%, 90%, 100% { transform: rotate(0); } 94% { transform: rotate(-14deg); } }
+@keyframes pet-wave { 50% { transform: rotate(24deg); } }
+@keyframes pet-nod { 50% { transform: translateY(-4px); } }
+@keyframes pet-twinkle { 50% { opacity: .2; } }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .25rem; max-width: 20rem; }
+.week li { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; overflow: hidden; border-radius: 999px; background: var(--background-secondary); font-size: .75rem; }
+.week li.active { background: var(--accent); color: var(--background); }
+.week li.paused { border: 1px dashed var(--text-secondary); }

@@ -16,7 +16,7 @@ const message = (error: unknown) => error instanceof BackupError ? reasons[error
   : 'No se pudo leer el almacenamiento local. No se cambió nada más.'
 
 type Plan = Awaited<ReturnType<typeof restoreBackup>>
-const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fasting[key] + plan.journal[key] + plan.kitchen[key]
+const sum = (plan: Plan, key: keyof RestoreCount) => plan.profile[key] + plan.fasting[key] + plan.journal[key] + plan.kitchen[key] + plan.life[key]
 
 function save(file: File) {
   shareFile(file, () => localStorage.setItem(lastBackupKey, new Date().toISOString()))

@@ -26,6 +26,8 @@ const WellbeingRoute = lazy(() => import('./journal/WellbeingRoute'))
 const MealsRoute = lazy(() => import('./journal/MealsRoute'))
 const BackupCard = lazy(() => import('./profile/BackupCard'))
 const RemindersCard = lazy(() => import('./profile/RemindersCard'))
+const LifeCard = lazy(() => import('./life/LifeCard'))
+const LifeRoute = lazy(() => import('./life/LifeRoute'))
 
 function Demo({ theme, onTheme, solid, onSolid, quiet, onQuiet }: {
   theme: Theme
@@ -175,6 +177,10 @@ export function App() {
         )}
         {demo ? (
           <Demo theme={theme} onTheme={setTheme} solid={solid} onSolid={setSolid} quiet={quiet} onQuiet={setQuiet} />
+        ) : profilePath === profilePaths.life ? (
+          <Suspense fallback={<p role="status">Cargando Ritmo Life…</p>}>
+            <LifeRoute applyAppearance={applyAppearance} navigate={guard.navigate}/>
+          </Suspense>
         ) : profilePath ? (
           <Suspense fallback={<p role="status">Cargando perfil…</p>}>
             <ProfileRoute path={profilePath} register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}/>
@@ -182,7 +188,8 @@ export function App() {
           </Suspense>
         ) : path === shellDestinations[0] ? (
           <Suspense fallback={<p role="status">Cargando Hoy…</p>}>
-            <TodayRoute register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}>
+            <TodayRoute register={setRouteChanges} navigate={guard.navigate} applyAppearance={applyAppearance}
+              companion={<Suspense fallback={null}><LifeCard applyAppearance={applyAppearance} navigate={guard.navigate}/></Suspense>}>
               <Suspense fallback={<p role="status">Cargando hidratación…</p>}>
                 <Hydration applyAppearance={applyAppearance}/>
               </Suspense>
