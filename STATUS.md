@@ -126,3 +126,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Ritmo Life G01–G03 — integrado (PR #43)
 [Registro](docs/tasks/7.0-ritmo-life.md). Sin cambios en el servidor.
+
+## Capibara animado — en revisión
+Segundo dibujo y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-life.md). Modo avión confirmado en iPhone para PR #43.
