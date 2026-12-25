@@ -1,7 +1,7 @@
 import type { CharacterProps } from './index'
 
 /** A cartoon capybara in three quarters. Replace this file to change the character; the rules do not notice. */
-export function Capybara({ mood, accessory }: CharacterProps) {
+export function Capybara({ mood, accessory, holding }: CharacterProps) {
   const happy = mood === 'happy'
   const asleep = mood === 'resting'
   const open = happy || mood === 'welcome'
@@ -62,6 +62,19 @@ export function Capybara({ mood, accessory }: CharacterProps) {
           <path className="pet-line bold" d={mood === 'caring' ? 'M78 40q10 -1 19 -7' : 'M77 39q9 -7 20 -3'} />
           <ellipse className="pet-blush" cx="80" cy="76" rx="12" ry="7" />
 
+          {accessory === 'glasses' && (
+            <g className="pet-glasses">
+              <circle cx="88" cy="55" r="15" />
+              <path d="M103 53q5 -4 11 -1M73 53l-20 -8" />
+            </g>
+          )}
+          {accessory === 'hat' && (
+            <g>
+              <path className="pet-hat pet-outline" d="M74 29q2 -24 26 -24t24 22z" />
+              <path className="pet-hat pet-outline" d="M62 30q36 -11 76 -2q2 7 -8 7q-32 -6 -62 2q-9 1 -6 -7z" />
+              <path className="pet-hat-band" d="M76 24q22 -7 46 -2" />
+            </g>
+          )}
           {accessory === 'leaf' && <path className="pet-leaf pet-outline" d="M100 29q-6 -24 22 -26q2 23 -22 26z" />}
           {accessory === 'flower' && (
             <g className="pet-flower">
@@ -80,20 +93,28 @@ export function Capybara({ mood, accessory }: CharacterProps) {
           </g>
         ) : (
           <g>
-            <g className="pet-fruit">
+            {holding && <g className="pet-fruit">
               <path className="pet-line" d="M93 104q-1 -8 3 -13" />
               <circle className="pet-tangerine pet-outline" cx="93" cy="122" r="19" />
               <path className="pet-leaf pet-outline" d="M94 101C86 89 70 92 66 102C76 112 90 110 94 101Z" />
               <path className="pet-vein" d="M71 102q11 -3 21 -2" />
               <ellipse className="pet-fruit-shine" cx="102" cy="114" rx="6" ry="5" />
-            </g>
+            </g>}
             {mood === 'welcome'
               ? <g className="pet-wave">{paw('M46 108q-16 -8 -22 -20q-5 -2 -3 -6t5 -2q0 -5 4 -4t3 5q4 -2 5 2t-2 6q8 8 17 10z')}</g>
-              : paw('M58 112q11 -4 19 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-6 -1 -9 -7z')}
-            {paw('M129 112q-11 -4 -19 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q6 -1 9 -7z')}
+              : paw(holding ? 'M58 112q11 -4 19 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-6 -1 -9 -7z' : 'M62 106q10 0 14 13q3 4 0 6t-5 -1q-1 4 -4 3t-3 -4q-5 -4 -2 -17z')}
+            {paw(holding ? 'M129 112q-11 -4 -19 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q6 -1 9 -7z' : 'M110 106q-10 0 -14 13q-3 4 0 6t5 -1q1 4 4 3t3 -4q5 -4 2 -17z')}
           </g>
         )}
       </g>
+
+      {/* once the garden grows, the fruit is put down beside it */}
+      {!holding && (
+        <g>
+          <circle className="pet-tangerine pet-outline" cx="146" cy="143" r="10" />
+          <path className="pet-leaf pet-outline" d="M146 133q2 -10 14 -8q-3 11 -14 8z" />
+        </g>
+      )}
 
       {!asleep && (
         <g className="pet-butterfly">

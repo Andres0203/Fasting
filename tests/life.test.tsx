@@ -66,6 +66,7 @@ it('constancia flexible: meta propia, días de descanso y sin rachas', () => {
 it('lo conseguido se queda, y reiniciar empieza de cero sin tocar los registros', () => {
   const first = state({ entries: [meal(0)] })
   expect(first.pending).toEqual(['first-meal'])
+  expect(first.garden).toMatchObject({ stage: 0, items: [] })
   const kept = first.pending.map(key => lifeRow({ kind: 'unlock', key }))
   expect(state({ life: kept }).unlocked.has('first-meal')).toBe(true)
   expect(levelStart(2)).toBe(100)
@@ -93,4 +94,15 @@ it('el compañero distingue lo observado, respeta el área apagada y nunca presi
       expect(text).not.toMatch(/perdiste|fallaste|triste|hambriento|racha|quema|compensa/i)
     }
   }
+})
+
+it('el jardín crece con lo acumulado y no se marchita al borrar', () => {
+  const entries = Array.from({ length: 26 }, (_, ago) => meal(ago))
+  const grown = state({ entries })
+  expect(grown.level).toBeGreaterThanOrEqual(3)
+  expect(grown.garden.stage).toBe(1)
+  expect(grown.garden.items).toEqual(expect.arrayContaining(['flowers', 'tree']))
+  const life = grown.pending.map(key => lifeRow({ kind: 'unlock', key }))
+  expect(state({ life }).garden).toEqual(grown.garden)
+  expect(state({ life }).level).toBe(1)
 })

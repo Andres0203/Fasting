@@ -433,7 +433,11 @@ fieldset { min-width: 0; }
 .life-card > a { width: min(8.5rem, 40%); }
 .life-card .pet { display: block; width: 100%; }
 .life-source { font-size: .75rem; }
-.life-hero .pet { display: block; width: 18rem; max-width: 100%; margin-inline: auto; }
+.habitat { position: relative; overflow: hidden; border-radius: 1.25rem; aspect-ratio: 320 / 220; }
+.habitat .garden { position: absolute; inset: 0; width: 100%; height: 100%; }
+.habitat .pet-touch { position: absolute; bottom: 1%; left: 24%; width: 52%; }
+.habitat .pet { display: block; width: 100%; }
+.habitat .pet-ground, .habitat .pet-grass { display: none; }
 .pet-touch { display: block; width: 100%; background: none; border: 0; padding: 0; cursor: pointer; }
 .goal-track.slim { height: .4rem; }
 .pet { overflow: visible; --fur: #dd9f63; --muzzle: #92592f; --paw: #7d4a28; --ink: #2b1b10; }
@@ -444,6 +448,9 @@ fieldset { min-width: 0; }
 .pet-inner { fill: #92592f; }
 .pet-eye { fill: #221309; }
 .pet-glint { fill: #fff; }
+.pet-glasses { fill: none; stroke: #3d4a57; stroke-width: 2.6; stroke-linecap: round; }
+.pet-hat { fill: #e8c47e; }
+.pet-hat-band { fill: none; stroke: var(--water); stroke-width: 4; stroke-linecap: round; }
 .pet-shine { fill: none; stroke: #c98a55; stroke-width: 2.4; stroke-linecap: round; }
 .pet-line { fill: none; stroke: var(--ink); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .pet-line.thin { stroke-width: 1.6; }
@@ -506,3 +513,45 @@ fieldset { min-width: 0; }
 .week li { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; overflow: hidden; border-radius: 999px; background: var(--background-secondary); font-size: .75rem; }
 .week li.active { background: var(--accent); color: var(--background); }
 .week li.paused { border: 1px dashed var(--text-secondary); }
+
+/* The garden keeps its own daylight, sunset and night, whatever the app theme. */
+.garden { --sky: #cfe6ea; --hill: #b9cda0; --ground: #9dbb7c; --mountain: #b7c3bd; --sun: #ffd86b; }
+.garden.sunset { --sky: #f4c9a8; --hill: #b7b083; --ground: #99a06a; --mountain: #b09a9c; --sun: #ee8a5a; }
+.garden.night { --sky: #2c3550; --hill: #3f5247; --ground: #4a6347; --mountain: #394059; --sun: #efeacb; }
+:root[data-theme="dark"] .garden { filter: brightness(.88); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .garden { filter: brightness(.88); } }
+.g-sky { fill: var(--sky); }
+.g-hill { fill: var(--hill); }
+.g-ground { fill: var(--ground); }
+.g-mountain { fill: var(--mountain); }
+.g-sun { fill: var(--sun); }
+.g-star { stroke: #fff8d8; stroke-width: 3; stroke-linecap: round; fill: none; }
+.g-cloud { fill: #fff; opacity: .75; animation: g-drift 14s ease-in-out infinite alternate; }
+.night .g-cloud { opacity: .2; }
+.g-rainbow { fill: none; stroke: #f2c58f; stroke-width: 6; opacity: .55; stroke-linecap: round; }
+.g-trunk { fill: #8a6244; }
+.g-leaves { fill: #7ea562; stroke: #55763f; stroke-width: 1.6; }
+.g-blossom { fill: #f3b9bd; stroke: #c9838c; stroke-width: 1.6; }
+.g-leaf { fill: #6f9a4d; }
+.g-stem, .g-tuft { fill: none; stroke: #5f8743; stroke-width: 2.2; stroke-linecap: round; }
+.g-petal { fill: #f7a9a0; }
+.g-petal-alt { fill: #fdf3e3; }
+.g-gold { fill: #f0b63f; }
+.g-water { fill: #8fc3d4; }
+.g-ripple { fill: none; stroke: #fff; stroke-width: 1.4; stroke-linecap: round; opacity: .8; animation: pet-twinkle 3s ease-in-out infinite; }
+.g-stone { fill: #c9c3b6; }
+.g-post { fill: none; stroke: #6b5440; stroke-width: 3; stroke-linecap: round; }
+.g-lamp { fill: #ffe08a; stroke: #6b5440; stroke-width: 1.6; }
+.night .g-lamp { filter: drop-shadow(0 0 6px #ffe08a); }
+.g-bird-body { fill: #6f8fc0; }
+.g-bird-wing { fill: #51709e; }
+.g-eye { fill: #1d1a16; }
+.g-bird { animation: g-hover 3s ease-in-out infinite; }
+.g-fireflies circle { fill: #ffef9a; animation: pet-twinkle 2s ease-in-out infinite; }
+.g-fireflies circle:nth-child(even) { animation-delay: .9s; }
+.g-sway { transform-box: fill-box; transform-origin: bottom; animation: g-sway 5s ease-in-out infinite; }
+.g-sway.late { animation-delay: 1.2s; }
+.garden.still * { animation: none !important; }
+@keyframes g-drift { to { transform: translateX(40px); } }
+@keyframes g-hover { 50% { transform: translateY(-5px); } }
+@keyframes g-sway { 50% { transform: rotate(2.500deg); } }

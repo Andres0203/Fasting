@@ -1,8 +1,9 @@
 import { useState, type MouseEventHandler } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
-import { accessories, personalities, type Accessory, type Personality } from '../data/schemas/life'
+import { accessories, personalities, scenes, type Accessory, type Personality, type Scene } from '../data/schemas/life'
 import { achievements } from '../domain/life/achievements'
 import { weekOf } from '../domain/life/constancy'
+import { gardenItems, needLabel, sceneLevels, stageLevels, stages } from '../domain/life/garden'
 import { sources } from '../domain/life/insights'
 import { accessoryLevels, dailyXpLimit, rules } from '../domain/life/rules'
 import { ConfirmDialog, Section } from '../journal/EntryList'
@@ -10,12 +11,14 @@ import { dayLabel } from '../journal/PeriodTabs'
 import type { ApplyAppearance } from '../journal/useDisplay'
 import { profilePaths } from '../shell-paths'
 import { Companion } from './characters'
+import { Garden } from './Garden'
 import { useLife, type Life } from './useLife'
 
 const personalityLabels: Record<Personality, string> = {
   calm: 'Tranquila', playful: 'Divertida', direct: 'Directa', minimal: 'Minimalista',
 }
-const accessoryLabels: Record<Accessory, string> = { none: 'Sin accesorio', leaf: 'Hoja', scarf: 'Bufanda', flower: 'Flor' }
+const accessoryLabels: Record<Accessory, string> = { none: 'Sin accesorio', leaf: 'Hoja', scarf: 'Bufanda', flower: 'Flor', glasses: 'Gafas', hat: 'Sombrero' }
+const sceneLabels: Record<Scene, string> = { day: 'Día', sunset: 'Atardecer', night: 'Noche' }
 
 function Reflection({ life }: { life: Life }) {
   const saved = life.state!.reflection
@@ -48,7 +51,7 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
   if (!state || !message) {
     return <GlassCard className="space-y-3">{life.error ? <p role="alert">{life.error}</p> : <p>Abriendo Ritmo Life…</p>}{back}</GlassCard>
   }
-  const { settings, constancy, habits } = state
+  const { settings, constancy, habits, garden } = state
   const toggle = (
     <label className="choice">
       <input type="checkbox" checked={settings.enabled} onChange={() => void life.write(store => store.settings({ enabled: !settings.enabled }))} />
@@ -71,7 +74,10 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
       {life.error && <p role="alert">{life.error}</p>}
       <GlassCard className="space-y-3 life-hero" aria-labelledby="companion-heading">
         <h2 id="companion-heading">Tu compañero</h2>
-        <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} still={!settings.animations} touch />
+        <div className="habitat">
+          <Garden stage={garden.stage} items={garden.items} scene={settings.scene} still={!settings.animations} />
+          <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} holding={garden.stage === 0} still={!settings.animations} touch />
+        </div>
         <p>{message.text}</p>
         {message.insight && <p className="text-muted">{sources[message.insight.kind]}</p>}
         <p className="hero-figure deficit">Nivel {state.level} <span>{state.xp} XP en total · hoy {state.todayXp}</span></p>
@@ -80,6 +86,29 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
           <div style={{ width: `${Math.round(state.into / state.span * 100)}%` }} />
         </div>
         <p className="text-muted">Faltan {state.span - state.into} XP para el nivel {state.level + 1}.</p>
+      </GlassCard>
+
+      <GlassCard className="space-y-3" aria-labelledby="garden-heading">
+        <h2 id="garden-heading">Tu jardín</h2>
+        <p>Etapa <strong>{stages[garden.stage]}</strong>{garden.stage + 1 < stages.length
+          ? `. ${stages[garden.stage + 1]} llega en el nivel ${stageLevels[garden.stage + 1]}.` : '. Ha florecido por completo.'}</p>
+        {garden.next && <p className="text-muted">Lo siguiente puede ser: {garden.next.title.toLowerCase()}, {needLabel(garden.next.need)}.</p>}
+        <label className="profile-field">Escenario
+          <select value={settings.scene} onChange={event => void life.write(store => store.settings({ scene: event.target.value as Scene }))}>
+            {scenes.map(key => {
+              const open = key === 'day' || state.unlocked.has(`scene:${key}`)
+              return <option key={key} value={key} disabled={!open}>{sceneLabels[key]}{!open && ` (nivel ${sceneLevels[key]})`}</option>
+            })}
+          </select>
+        </label>
+        <Section title="Todo lo que puede crecer">{() => (
+          <ul className="blocks" aria-label="Elementos del jardín">
+            {gardenItems.map(row => (
+              <li key={row.id}><p className="font-medium">{row.title}</p>
+                <p className="text-muted">{garden.items.includes(row.id) ? 'Ya está en tu jardín.' : `Aparece ${needLabel(row.need)}.`}</p></li>
+            ))}
+          </ul>
+        )}</Section>
       </GlassCard>
 
       <GlassCard className="space-y-3" aria-labelledby="constancy-heading">

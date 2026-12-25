@@ -24,4 +24,4 @@ export const hydrationRewardCapMl = 3000
 /** Total experience needed to reach a level: 0, 100, 250, 450, 700… */
 export const levelStart = (level: number) => 25 * (level - 1) * (level + 2)
 
-export const accessoryLevels = { none: 1, leaf: 2, scarf: 3, flower: 5 } as const
+export const accessoryLevels = { none: 1, leaf: 2, scarf: 3, flower: 5, glasses: 4, hat: 7 } as const

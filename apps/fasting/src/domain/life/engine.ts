@@ -4,6 +4,7 @@ import { accessories, defaultSettings, type LifeOf, type LifeRecord, type Settin
 import { lastDays, localDay } from '../journal/summary'
 import { achievements } from './achievements'
 import { constancy, weekOf } from './constancy'
+import { gardenOf, gardenReached } from './garden'
 import {
   accessoryLevels, comebackEvery, comebackGap, dailyXpLimit, hydrationRewardCapMl, levelStart, rules, type RuleId,
 } from './rules'
@@ -127,8 +128,10 @@ export function lifeState(input: LifeInput) {
     weeksMet: progress.weeksMet,
     activeDays: days.size,
   }
+  const earnedAchievements = achievements.filter(row => stats[row.stat] >= row.need).map(row => row.id)
   const reached = [
-    ...achievements.filter(row => stats[row.stat] >= row.need).map(row => row.id),
+    ...earnedAchievements,
+    ...gardenReached(level.level, new Set([...stored, ...earnedAchievements])),
     ...accessories.filter(key => key !== 'none' && level.level >= accessoryLevels[key]).map(key => `accessory:${key}`),
   ]
   // What was unlocked once stays unlocked, whatever is edited or deleted later.
@@ -137,6 +140,7 @@ export function lifeState(input: LifeInput) {
 
   return {
     settings, xp, ...level, events, stats, unlocked,
+    garden: gardenOf(unlocked),
     pending: reached.filter(key => !stored.has(key)),
     constancy: progress,
     todayXp: events.filter(row => row.day === input.today).reduce((sum, row) => sum + row.xp, 0),
