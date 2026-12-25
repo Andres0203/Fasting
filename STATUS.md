@@ -144,3 +144,6 @@ Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-lif
 
 ## Balance como ondas — integrado (PR #49)
 [Registro](docs/tasks/6.2-ondas.md). Sin cambios en el servidor.
+
+## Cantidades de ingredientes — en revisión
+[Registro](docs/tasks/8.2-ingredientes.md). Sin cambios en el servidor.

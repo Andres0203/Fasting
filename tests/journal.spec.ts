@@ -375,6 +375,27 @@ test('comida escrita: calcula con IA una vez y después reutiliza lo guardado', 
   await card.getByRole('button', { name: 'Guardar', exact: true }).click()
   await card.getByText('Repetir una comida').click()
   expect(calls).toBe(1)
+
+  // How much of each thing, and whatever was missing.
+  await card.getByRole('button', { name: /^Editar comida/ }).first().click()
+  await card.getByRole('button', { name: 'Más Queso' }).click()
+  await expect(card.getByRole('list', { name: 'Ingredientes estimados' })).toContainText('Queso · 2 × 30 g · 160–220 kcal')
+  await expect(card.getByLabel('Calorías máximas estimadas (opcional)')).toHaveValue('380')
+  await card.getByText('Añadir un ingrediente').click()
+  await card.getByLabel('Ingrediente', { exact: true }).fill('Mantequilla')
+  await card.getByLabel('Calorías, si las sabes').fill('45')
+  await card.getByLabel('Calorías, si las sabes').press('Enter')
+  await expect(card.getByLabel('Calorías máximas estimadas (opcional)')).toHaveValue('425')
+  await card.getByLabel('Ingrediente', { exact: true }).fill('Guiso')
+  await card.getByRole('button', { name: 'Añadir ingrediente' }).click()
+  await expect(card.getByRole('button', { name: 'Más Masa de maíz' })).toHaveCount(2)
+  expect(calls).toBe(2)
+  await card.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(card.getByRole('list', { name: 'Registros: comida' }).first()).toContainText('kcal aprox.')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await card.getByRole('button', { name: /^Editar comida/ }).first().click()
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
 })
 
 test('cocina: gustos, plan, compras y despensa, y la próxima comida en Hoy', async ({ page }) => {
