@@ -3,7 +3,7 @@ import { comebackGap } from './rules'
 import type { Insight } from './insights'
 
 /** What the companion says. All written here: no AI, no connection, nothing that pushes or scolds. */
-export type Mood = 'calm' | 'happy' | 'welcome' | 'resting'
+export type Mood = 'calm' | 'happy' | 'welcome' | 'resting' | 'caring'
 export type Message = { text: string; mood: Mood; insight?: Insight }
 
 type Occasion = 'reaction' | 'welcome' | 'rest' | 'special' | 'hard-moment' | 'belly' | 'night-hunger' | 'planning' | 'week-met' | 'start' | 'daily'
@@ -81,7 +81,7 @@ export function companionMessage(moment: Moment): Message {
 
   // A hard moment comes before any celebration.
   const hard = from('hard-moment') ?? from('belly')
-  if (hard) return about(hard, 'calm')
+  if (hard) return about(hard, 'caring')
   if (moment.earned > 0) return say('reaction', 'happy')
   if (!moment.everRecorded) return say('start', 'welcome')
   if (moment.away >= comebackGap) return say('welcome', 'welcome')

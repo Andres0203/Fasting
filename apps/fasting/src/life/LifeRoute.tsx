@@ -71,7 +71,7 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
       {life.error && <p role="alert">{life.error}</p>}
       <GlassCard className="space-y-3 life-hero" aria-labelledby="companion-heading">
         <h2 id="companion-heading">Tu compañero</h2>
-        <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} still={!settings.animations} />
+        <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} still={!settings.animations} touch />
         <p>{message.text}</p>
         {message.insight && <p className="text-muted">{sources[message.insight.kind]}</p>}
         <p className="hero-figure deficit">Nivel {state.level} <span>{state.xp} XP en total · hoy {state.todayXp}</span></p>
