@@ -2,7 +2,7 @@
 // The notification text is chosen on the device; nothing about health is stored or sent.
 import { reminderDeviceSchema, reminderSyncSchema, type ReminderSync } from '../../fasting/src/data/schemas/reminders'
 
-type Device = ReminderSync & { nextWater: number | null }
+type Device = ReminderSync & { nextWater: number | null; nextWeekly?: number | null }
 type Keys = { privateJwk: JsonWebKey; publicKey: string }
 export type ReminderStorage = {
   get<T>(key: string): Promise<T | undefined>
@@ -29,13 +29,14 @@ function offset(instant: number, timezone: string) {
 }
 
 /** The next instant after `after` that shows one of the local times. */
-export function nextTime(times: readonly string[], timezone: string, after: number) {
+export function nextTime(times: readonly string[], timezone: string, after: number, weekday?: number) {
   let best: number | null = null
   const local = new Date(after + offset(after, timezone) * 60_000)
   for (const time of times) {
     const [hour, minute] = time.split(':').map(Number)
-    for (let day = 0; day < 3; day++) {
+    for (let day = 0; day < (weekday === undefined ? 3 : 9); day++) {
       const wall = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + day, hour, minute)
+      if (weekday !== undefined && new Date(wall).getUTCDay() !== weekday) continue
       const instant = wall - offset(wall - offset(wall, timezone) * 60_000, timezone) * 60_000
       if (instant > after) {
         if (best === null || instant < best) best = instant
@@ -85,7 +86,7 @@ export class Reminders {
 
   private async keep(devices: Device[]) {
     await this.storage.put('devices', devices)
-    const due = devices.flatMap(device => [device.nextWater, device.fastEnd === null ? null : Date.parse(device.fastEnd)])
+    const due = devices.flatMap(device => [device.nextWater, device.nextWeekly ?? null, device.fastEnd === null ? null : Date.parse(device.fastEnd)])
       .filter(value => value !== null)
     if (due.length) await this.storage.setAlarm(Math.min(...due))
     else await this.storage.deleteAlarm()
@@ -105,8 +106,10 @@ export class Reminders {
       // Room for a few people with a few installations each; the least recently updated goes first.
       const others = (await this.devices()).filter(device => device.endpoint !== input.data.endpoint).slice(1 - maxDevices)
       const nextWater = nextTime(input.data.water, input.data.timezone, now)
-      await this.keep([...others, ...(nextWater === null && fastEnd === null && !input.data.water.length ? []
-        : [{ ...input.data, fastEnd, nextWater }])])
+      const { weekly } = input.data
+      const nextWeekly = weekly ? nextTime([weekly.time], input.data.timezone, now, weekly.weekday) : null
+      await this.keep([...others, ...(nextWater === null && nextWeekly === null && fastEnd === null && !input.data.water.length ? []
+        : [{ ...input.data, fastEnd, nextWater, nextWeekly }])])
       return Response.json({ ok: true })
     }
     const device = reminderDeviceSchema.safeParse(body)
@@ -135,11 +138,14 @@ export class Reminders {
       const fast = device.fastEnd !== null && Date.parse(device.fastEnd) <= now + 30_000
       // A long delay makes a water reminder pointless; it waits for the next one.
       const late = water && now - device.nextWater! > 30 * 60_000
-      if ((water && !late) || fast) due.push(device.endpoint)
+      const review = device.nextWeekly != null && device.nextWeekly <= now + 30_000
+      // The weekly invitation may arrive a few hours late, not days.
+      if ((water && !late) || fast || (review && now - device.nextWeekly! < 6 * 3_600_000)) due.push(device.endpoint)
       return {
         ...device,
         nextWater: water ? nextTime(device.water, device.timezone, Math.max(now, device.nextWater!) + 30_000) : device.nextWater,
         fastEnd: fast ? null : device.fastEnd,
+        nextWeekly: review ? nextTime([device.weekly!.time], device.timezone, now + 30_000, device.weekly!.weekday) : device.nextWeekly ?? null,
       }
     }))
     const gone = new Set<string>()

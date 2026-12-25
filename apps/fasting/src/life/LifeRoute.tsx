@@ -4,7 +4,7 @@ import { accessories, personalities, scenes, type Accessory, type Personality, t
 import { achievements } from '../domain/life/achievements'
 import { weekOf } from '../domain/life/constancy'
 import { gardenItems, needLabel, sceneLevels, stageLevels, stages } from '../domain/life/garden'
-import { sources } from '../domain/life/insights'
+import { dismissable, sources } from '../domain/life/insights'
 import { accessoryLevels, dailyXpLimit, rules } from '../domain/life/rules'
 import { ConfirmDialog, Section } from '../journal/EntryList'
 import { dayLabel } from '../journal/PeriodTabs'
@@ -80,6 +80,11 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
         </div>
         <p>{message.text}</p>
         {message.insight && <p className="text-muted">{sources[message.insight.kind]}</p>}
+        {message.insight && dismissable(message.insight.id) && (
+          <button type="button" className="life-less" onClick={() => void life.write(store => store.quiet(message.insight!.id, life.today))}>
+            Menos avisos así
+          </button>
+        )}
         <p className="hero-figure deficit">Nivel {state.level} <span>{state.xp} XP en total · hoy {state.todayXp}</span></p>
         <div className="goal-track" role="progressbar" aria-label={`Experiencia del nivel ${state.level}`}
           aria-valuemin={0} aria-valuemax={state.span} aria-valuenow={state.into}>
@@ -140,7 +145,13 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
             {[1, 2, 3, 4, 5, 6, 7].map(value => <option key={value} value={value}>{value}</option>)}
           </select>
         </label>
-        <Section title="Reflexión de la semana">{() => <Reflection life={life} />}</Section>
+        <Section title="Reflexión de la semana">{() => (
+          <>
+            <p>Esta semana: {state.week.meals} comidas registradas, {state.week.plans} planificadas, {state.week.activity} días
+              de actividad y {state.week.hydration} con tu meta de líquidos.</p>
+            <Reflection life={life} />
+          </>
+        )}</Section>
       </GlassCard>
 
       <GlassCard className="space-y-3" aria-labelledby="achievements-heading">

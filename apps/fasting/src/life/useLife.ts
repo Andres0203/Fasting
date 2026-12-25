@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { LifeRecord } from '../data/schemas/life'
 import { lastDays, localDay, recommendedGoalMl } from '../domain/journal/summary'
+import { reviewDue } from '../domain/life/constancy'
 import { lifeState, activeDays } from '../domain/life/engine'
 import { insights } from '../domain/life/insights'
 import { companionMessage } from '../domain/life/messages'
@@ -81,7 +82,8 @@ export function useLife(applyAppearance: ApplyAppearance) {
     message = companionMessage({
       personality: state.settings.personality, today, away: days.size === 0 || days.has(today) ? 0 : previous < 0 ? 30 : previous,
       pause: state.constancy.today, weekMet: state.constancy.met, everRecorded: days.size > 0,
-      insights: insights(data.entries, records, today), earned,
+      insights: insights(data.entries, records, today).filter(row => !state.quieted.has(row.id)), earned,
+      review: reviewDue(today, state.constancy.done, !!state.reflection),
     })
   }
   return { state, message, earned, today, write, error: error || journal.error || kitchen.error }

@@ -1,8 +1,8 @@
 /** What the person chose, kept on this device. */
-export type ReminderSettings = { water: boolean; from: string; to: string; every: number; fast: boolean }
+export type ReminderSettings = { water: boolean; from: string; to: string; every: number; fast: boolean; weekly: boolean; weekday: number; weeklyTime: string }
 
 export const settingsKey = 'ritmo-reminders'
-export const defaultSettings: ReminderSettings = { water: false, from: '08:00', to: '20:00', every: 2, fast: false }
+export const defaultSettings: ReminderSettings = { water: false, from: '08:00', to: '20:00', every: 2, fast: false, weekly: false, weekday: 0, weeklyTime: '18:00' }
 
 export function loadSettings(): ReminderSettings | null {
   try {

@@ -56,6 +56,10 @@ export async function openLifePreview(now: () => number = Date.now) {
       const previous = (await all()).find(row => row.kind === 'reflection' && row.week === week)
       await write({ kind: 'reflection', week, wentWell: wentWell.slice(0, 600), next: next.slice(0, 600) }, previous)
     }),
+    quiet: (topic: string, date: string) => run('rw', async () => {
+      const previous = (await all()).find(row => row.kind === 'quiet' && row.topic === topic)
+      await write({ kind: 'quiet', topic, date }, previous)
+    }),
     unlock: (keys: readonly string[]) => run('rw', async () => {
       const known = new Set((await all()).flatMap(row => row.kind === 'unlock' ? [row.key] : []))
       for (const key of keys) if (!known.has(key)) await write({ kind: 'unlock', key }, undefined)

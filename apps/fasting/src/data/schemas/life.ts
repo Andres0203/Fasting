@@ -25,6 +25,8 @@ export const lifeRecordSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...common, kind: z.literal('pause'), date: civilDateSchema, reason: z.enum(pauseReasons) }),
   z.strictObject({ ...common, kind: z.literal('reflection'), week: civilDateSchema, wentWell: z.string().max(600), next: z.string().max(600) }),
   z.strictObject({ ...common, kind: z.literal('unlock'), key: z.string().min(1).max(40) }),
+  /** The person asked for fewer messages of one kind. */
+  z.strictObject({ ...common, kind: z.literal('quiet'), topic: z.string().min(1).max(40), date: civilDateSchema }),
 ])
 
 export type LifeRecord = z.infer<typeof lifeRecordSchema>

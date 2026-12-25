@@ -19,6 +19,8 @@ export const reminderSyncSchema = z.strictObject({
   timezone: timezoneSchema,
   water: z.array(localTimeSchema).max(24),
   fastEnd: utcInstantSchema.nullable(),
+  /** Sent only when chosen, so a server not yet updated keeps accepting the rest. 0 is Sunday. */
+  weekly: z.strictObject({ weekday: z.int().min(0).max(6), time: localTimeSchema }).optional(),
 })
 
 export type ReminderSync = z.infer<typeof reminderSyncSchema>
