@@ -76,7 +76,7 @@ export default function LifeRoute({ applyAppearance, navigate }: { applyAppearan
         <h2 id="companion-heading">Tu compañero</h2>
         <div className="habitat">
           <Garden stage={garden.stage} items={garden.items} scene={settings.scene} still={!settings.animations} />
-          <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} still={!settings.animations} touch />
+          <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} holding={garden.stage === 0} still={!settings.animations} touch />
         </div>
         <p>{message.text}</p>
         {message.insight && <p className="text-muted">{sources[message.insight.kind]}</p>}

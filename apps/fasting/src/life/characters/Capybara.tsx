@@ -1,7 +1,7 @@
 import type { CharacterProps } from './index'
 
 /** A cartoon capybara in three quarters. Replace this file to change the character; the rules do not notice. */
-export function Capybara({ mood, accessory }: CharacterProps) {
+export function Capybara({ mood, accessory, holding }: CharacterProps) {
   const happy = mood === 'happy'
   const asleep = mood === 'resting'
   const open = happy || mood === 'welcome'
@@ -93,20 +93,28 @@ export function Capybara({ mood, accessory }: CharacterProps) {
           </g>
         ) : (
           <g>
-            <g className="pet-fruit">
+            {holding && <g className="pet-fruit">
               <path className="pet-line" d="M93 104q-1 -8 3 -13" />
               <circle className="pet-tangerine pet-outline" cx="93" cy="122" r="19" />
               <path className="pet-leaf pet-outline" d="M94 101C86 89 70 92 66 102C76 112 90 110 94 101Z" />
               <path className="pet-vein" d="M71 102q11 -3 21 -2" />
               <ellipse className="pet-fruit-shine" cx="102" cy="114" rx="6" ry="5" />
-            </g>
+            </g>}
             {mood === 'welcome'
               ? <g className="pet-wave">{paw('M46 108q-16 -8 -22 -20q-5 -2 -3 -6t5 -2q0 -5 4 -4t3 5q4 -2 5 2t-2 6q8 8 17 10z')}</g>
-              : paw('M58 112q11 -4 19 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-6 -1 -9 -7z')}
-            {paw('M129 112q-11 -4 -19 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q6 -1 9 -7z')}
+              : paw(holding ? 'M58 112q11 -4 19 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-6 -1 -9 -7z' : 'M62 106q10 0 14 13q3 4 0 6t-5 -1q-1 4 -4 3t-3 -4q-5 -4 -2 -17z')}
+            {paw(holding ? 'M129 112q-11 -4 -19 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q6 -1 9 -7z' : 'M110 106q-10 0 -14 13q-3 4 0 6t5 -1q1 4 4 3t3 -4q5 -4 2 -17z')}
           </g>
         )}
       </g>
+
+      {/* once the garden grows, the fruit is put down beside it */}
+      {!holding && (
+        <g>
+          <circle className="pet-tangerine pet-outline" cx="146" cy="143" r="10" />
+          <path className="pet-leaf pet-outline" d="M146 133q2 -10 14 -8q-3 11 -14 8z" />
+        </g>
+      )}
 
       {!asleep && (
         <g className="pet-butterfly">

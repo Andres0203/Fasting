@@ -14,7 +14,7 @@ export default function LifeCard({ applyAppearance, navigate }: { applyAppearanc
   return (
     <GlassCard className="life-card" aria-label="Tu compañero">
       <a href={profilePaths.life} onClick={navigate} aria-label="Abrir Ritmo Life">
-        <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} still={!settings.animations} />
+        <Companion character={settings.character} mood={message.mood} accessory={settings.accessory} holding={state.garden.stage === 0} still={!settings.animations} />
       </a>
       <div className="space-y-1">
         <p aria-live="polite">{message.text}{earned > 0 && <strong> +{earned} XP</strong>}</p>
