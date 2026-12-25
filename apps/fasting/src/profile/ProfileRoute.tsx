@@ -35,6 +35,7 @@ function ProfileHome({ profile, navigate }: { profile: Profile; navigate: Naviga
       <GlassCard className="space-y-3">
         <h2>Experiencia</h2>
         <ul className="profile-links">
+          <li><a href={profilePaths.life} onClick={navigate}>{titles[profilePaths.life]}</a></li>
           <li><a href={profilePaths.appearance} onClick={navigate}>{titles[profilePaths.appearance]}</a></li>
           <li><a href={profilePaths.metrics} onClick={navigate}>{titles[profilePaths.metrics]}</a></li>
         </ul>

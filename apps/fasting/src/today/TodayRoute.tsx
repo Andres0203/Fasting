@@ -346,7 +346,7 @@ function TodaySummary(props: Omit<Parameters<typeof DaySummary>[0], 'now' | 'tod
   return <DaySummary {...props} now={now} today={localDay(new Date(now).toISOString())} />
 }
 
-export default function TodayRoute({ register, navigate, applyAppearance, children }: Props & { children?: ReactNode }) {
+export default function TodayRoute({ register, navigate, applyAppearance, companion, children }: Props & { companion?: ReactNode; children?: ReactNode }) {
   const [store, setStore] = useState<FastingPreview | null>(null)
   const [state, setState] = useState<FastingState | null>(null)
   // undefined: not read yet. null: the profile has no saved configuration.
@@ -498,6 +498,7 @@ export default function TodayRoute({ register, navigate, applyAppearance, childr
             ? <ActiveFast key={state.active.id} session={state.active} others={state.history}
                 busy={busy} write={write} register={register} editing={editing} />
             : <IdleFast preference={preference} since={state.history[0]?.endedAt ?? null} busy={busy} write={write} navigate={navigate} />}
+          {companion}
           <TodaySummary active={state.active} history={state.history} applyAppearance={applyAppearance} navigate={navigate}
             editFasting={() => {
               setHistoryOpen(true)

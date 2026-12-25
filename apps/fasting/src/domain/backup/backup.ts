@@ -2,6 +2,7 @@ import { backupSchema, encryptedBackupSchema, type Backup } from '../../data/sch
 import { openFastingPreview } from '../fasting/preview'
 import { openJournalPreview } from '../journal/preview'
 import { openKitchenPreview } from '../kitchen/preview'
+import { openLifePreview } from '../life/preview'
 import { openProfilePreview } from '../profile/preview'
 import { ensureOwnerId, ownerId, setOwnerId } from './owner'
 import { emptyCount } from './records'
@@ -36,6 +37,7 @@ async function stores() {
       journal: keep(await openJournalPreview()),
       profile: keep(await openProfilePreview()),
       kitchen: keep(await openKitchenPreview()),
+      life: keep(await openLifePreview()),
       close,
     }
   } catch (error) {
@@ -46,7 +48,7 @@ async function stores() {
 
 /** The text of a backup file. With a password nothing readable leaves the device. */
 export async function createBackup(password: string, now: () => number = Date.now) {
-  const { fasting, journal, profile, kitchen, close } = await stores()
+  const { fasting, journal, profile, kitchen, life, close } = await stores()
   let backup: Backup
   try {
     const [fasts, records] = [await fasting.read(), await journal.read()]
@@ -56,6 +58,7 @@ export async function createBackup(password: string, now: () => number = Date.no
       journal: records.entries,
       profile: await profile.exportData(),
       kitchen: await kitchen.read(),
+      life: await life.read(),
       ...(records.hydrationGoalMl === undefined ? {} : { hydrationGoalMl: records.hydrationGoalMl }),
     })
   } finally {
@@ -100,10 +103,12 @@ export async function readBackup(text: string, password: string): Promise<Backup
 type Stores = Awaited<ReturnType<typeof stores>>
 
 /** Whether anything was recorded here; visiting the profile screen alone does not count. */
-async function hasRecords({ fasting, journal, profile, kitchen }: Stores) {
+async function hasRecords({ fasting, journal, profile, kitchen, life }: Stores) {
   const [fasts, records, person] = [await fasting.read(), await journal.read(), await profile.exportData()]
   const { displayName, birthDate, ageYears, heightCm, activityLevel, sexForCalculations } = person.profile ?? {}
   return !!fasts.active || fasts.history.length > 0 || records.entries.length > 0 || (await kitchen.read()).length > 0
+    // Choices alone are not records of a person.
+    || (await life.read()).some(row => row.kind !== 'settings')
     || !!(person.goal || person.fasting)
     || [displayName, birthDate, ageYears, heightCm, activityLevel, sexForCalculations].some(value => value != null)
 }
@@ -129,12 +134,13 @@ export async function mixingRisk(backup: Backup): Promise<'other' | 'unknown' | 
  */
 export async function restoreBackup(backup: Backup, replace: boolean, write: boolean) {
   const opened = await stores()
-  const { fasting, journal, profile, kitchen, close } = opened
+  const { fasting, journal, profile, kitchen, life, close } = opened
   try {
     // An empty installation that receives a copy is the same person moving to it.
     const adopt = write && backup.owner && !await hasRecords(opened) ? backup.owner : null
     const result = {
       kitchen: await kitchen.restore(backup.kitchen ?? [], replace, write),
+      life: await life.restore(backup.life ?? [], replace, write),
       profile: backup.profile ? await profile.restore(backup.profile, replace, write) : emptyCount(),
       fasting: await fasting.restore(backup.fasting, replace, write),
       journal: await journal.restore(backup.journal, backup.hydrationGoalMl, replace, write),

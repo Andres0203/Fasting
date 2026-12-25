@@ -123,3 +123,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Gráficos de ayuno, agua y cintura — integrado (PR #42)
 [Registro](docs/tasks/6.1-graficos.md). Sin cambios en el servidor.
+
+## Ritmo Life G01–G03 — en revisión
+[Registro](docs/tasks/7.0-ritmo-life.md). Sin cambios en el servidor.

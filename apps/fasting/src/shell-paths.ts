@@ -9,6 +9,7 @@ export const profilePaths = {
   fasting: appPath('/perfil/ayuno'),
   appearance: appPath('/perfil/apariencia'),
   metrics: appPath('/perfil/metricas'),
+  life: appPath('/perfil/vida'),
 } as const
 export type ProfilePath = typeof profilePaths[keyof typeof profilePaths]
 export const profileTitles: Record<ProfilePath, string> = {
@@ -17,5 +18,6 @@ export const profileTitles: Record<ProfilePath, string> = {
   [profilePaths.fasting]: 'Ayuno y horarios',
   [profilePaths.appearance]: 'Apariencia y accesibilidad',
   [profilePaths.metrics]: 'Visibilidad de métricas',
+  [profilePaths.life]: 'Ritmo Life',
 }
-export const shellPaths = [...shellDestinations, demoPath, profilePaths.personal, profilePaths.fasting, profilePaths.appearance, profilePaths.metrics]
+export const shellPaths = [...shellDestinations, demoPath, profilePaths.personal, profilePaths.fasting, profilePaths.appearance, profilePaths.metrics, profilePaths.life]
