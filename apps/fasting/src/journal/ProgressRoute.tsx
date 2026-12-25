@@ -1,7 +1,9 @@
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import { weightSummary } from '../domain/journal/summary'
 import { EntryList } from './EntryList'
-import { measureForm, measureLabels, weightForm } from './forms'
+import { activityForm, activityLabels, effortLabels, measureForm, measureLabels, weightForm } from './forms'
+import { EnergyCard } from './EnergyCard'
+import { GoalProgress } from './GoalProgress'
 import { Routines } from './Routines'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
@@ -37,13 +39,25 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
                   <div><dt>Promedio de 7 días ({summary.count})</dt><dd>{kg.format(summary.average)} kg</dd></div>
                   {summary.change !== null && <div><dt>Cambio desde el primero</dt><dd>{signed.format(summary.change)} kg</dd></div>}
                 </dl>
-                <WeightChart entries={weights} />
+                {display?.goalKg != null && <GoalProgress first={weights.at(-1)!.value} latest={summary.latest} goal={display.goalKg} />}
+                <WeightChart entries={weights} goal={display?.goalKg ?? null} />
               </>
             )}
             <EntryList form={weightForm} journal={journal} rows={weights} addLabel="Registrar peso"
               empty="Sin registros de peso."
               summarize={row => <p className="font-medium">{show ? `${kg.format(row.value)} kg` : 'Peso registrado'}</p>} />
           </GlassCard>
+          {visible('calories') && (
+            <EnergyCard journal={journal} body={display!.body} showBalance={visible('balance') && show} />
+          )}
+          {visible('activity') && (
+            <GlassCard className="space-y-4" aria-labelledby="activity-heading">
+              <h2 id="activity-heading">Actividad</h2>
+              <EntryList form={activityForm} journal={journal} rows={data.entries.filter(row => row.kind === 'activity')}
+                addLabel="Registrar actividad" empty="Sin actividad registrada."
+                summarize={row => <p className="font-medium">{activityLabels[row.type]} · {row.minutes} min · {effortLabels[row.effort].split(' (')[0]}</p>} />
+            </GlassCard>
+          )}
           <GlassCard className="space-y-4" aria-labelledby="measure-heading">
             <h2 id="measure-heading">Medidas</h2>
             <EntryList form={measureForm} journal={journal} rows={measures} addLabel="Registrar medida"

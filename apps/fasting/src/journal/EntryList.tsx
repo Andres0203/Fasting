@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
-import type { EntryOf, JournalInput, JournalKind } from '../data/schemas/journal'
+import type { EntryOf, JournalDraft, JournalInput, JournalKind } from '../data/schemas/journal'
 import { fromLocalInput, toLocalInput } from '../domain/fasting/timer'
 import type { Journal } from './useJournal'
 
@@ -135,13 +135,13 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
   function keep(next: Values) {
     setProblem('')
     journal.keepDraft({
-      kind: form.kind, entryId: draft?.entryId ?? null, revision: draft?.revision ?? null, values: next,
+      kind: form.kind as JournalDraft['kind'], entryId: draft?.entryId ?? null, revision: draft?.revision ?? null, values: next,
     })
   }
   function close() {
     setAdding(false)
     setProblem('')
-    journal.dropDraft(form.kind)
+    journal.dropDraft(form.kind as JournalDraft['kind'])
   }
   async function save() {
     const at = fromLocalInput(values.at ?? '', edited?.at ?? null)
@@ -163,7 +163,7 @@ export function EntryList<K extends JournalKind>({ form, journal, rows, summariz
       <div className="flex flex-wrap gap-2">
         <SecondaryButton disabled={journal.busy || open} aria-label={`Editar ${form.name} del ${formatInstant(row.at)}`}
           onClick={() => journal.keepDraft({
-            kind: form.kind, entryId: row.id, revision: row.revision,
+            kind: form.kind as JournalDraft['kind'], entryId: row.id, revision: row.revision,
             values: { ...form.toValues(row), at: toLocalInput(row.at), notes: row.notes ?? '' },
           })}>Editar</SecondaryButton>
         <SecondaryButton disabled={journal.busy} aria-label={`Borrar ${form.name} del ${formatInstant(row.at)}`}

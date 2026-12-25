@@ -117,3 +117,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Informe de digestión — integrado (PR #40)
 [Registro](docs/tasks/5.1-informe.md). Sin cambios en el servidor.
+
+## Actividad, balance y gráficos — en revisión
+[Registro](docs/tasks/6.0-balance.md). Sin cambios en el servidor.
