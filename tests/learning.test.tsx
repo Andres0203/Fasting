@@ -132,3 +132,31 @@ it('calcula meses de historial sin demora apreciable', async () => {
   culinaryMemory(many, [], today)
   expect(performance.now() - start).toBeLessThan(1000)
 })
+
+it('avisa al pedir recetas que una dejó con hambre, sin campos nuevos', async () => {
+  const store = await kitchen({ ...cooked('Ensalada', ['Lechuga'], 'liked', 2, 'con limón'), satiety: 'hungry' } as KitchenInput)
+  const request = recipesContext(await store.read(), [], 'lunch', false, today)
+  expect(request.memory?.liked).toEqual([{ title: 'Ensalada', changes: 'Me dejó con hambre. con limón' }])
+  expect(recipesRequestSchema.safeParse(request).success).toBe(true)
+  store.close()
+})
+
+it('tras meses de uso la petición sigue acotada y lleva lo último que se respondió', async () => {
+  let clock = Date.parse(`${today}T12:00:00Z`) - 200 * 86_400_000
+  const store = await openKitchenPreview(() => clock)
+  // Seven invented months: one rated recipe and one dismissed proposal every few days.
+  for (let index = 0; index < 60; index++) {
+    clock += 3 * 86_400_000
+    await store.add([cooked(`Receta ${index}`, [`Ingrediente ${index % 12}`], index % 3 ? 'liked' : 'disliked', (59 - index) * 3)])
+    await store.answer('recipe', `Descartada ${index}`, 'rejected')
+  }
+  const months = Array.from({ length: 210 }, (_, ago) => meal(ago, `Plato ${ago % 9}`, ['Arroz', `Verdura ${ago % 20}`]))
+  const records = await store.read()
+  const request = recipesContext(records, months, 'lunch', true, today)
+  expect(recipesRequestSchema.safeParse(request).success).toBe(true)
+  expect(JSON.stringify(request).length).toBeLessThan(6000)
+  expect(culinaryMemory(months, records, today).avoid).toContain('Descartada 59')
+  // Deleting the records leaves nothing learned behind.
+  expect(recipesContext([], [], 'lunch', true, today).memory).toBeUndefined()
+  store.close()
+})
