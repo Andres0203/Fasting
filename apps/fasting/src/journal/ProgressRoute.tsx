@@ -7,7 +7,7 @@ import { GoalProgress } from './GoalProgress'
 import { Routines } from './Routines'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
-import { WeightChart } from './WeightChart'
+import { TrendChart } from './TrendChart'
 
 const kg = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1 })
 const signed = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 1, signDisplay: 'exceptZero' })
@@ -20,6 +20,7 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
   const weights = data?.entries.filter(row => row.kind === 'weight') ?? []
   const measures = data?.entries.filter(row => row.kind === 'measure') ?? []
   const show = visible?.('weight_measurements') ?? false
+  const waist = measures.filter(row => row.type === 'waist')
   const summary = weightSummary(weights)
 
   return (
@@ -40,7 +41,7 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
                   {summary.change !== null && <div><dt>Cambio desde el primero</dt><dd>{signed.format(summary.change)} kg</dd></div>}
                 </dl>
                 {display?.goalKg != null && <GoalProgress first={weights.at(-1)!.value} latest={summary.latest} goal={display.goalKg} />}
-                <WeightChart entries={weights} goal={display?.goalKg ?? null} />
+                <TrendChart entries={weights} unit="kg" label="Evolución del peso en kg" goal={display?.goalKg ?? null} />
               </>
             )}
             <EntryList form={weightForm} journal={journal} rows={weights} addLabel="Registrar peso"
@@ -60,6 +61,14 @@ export default function ProgressRoute({ applyAppearance }: { applyAppearance: Ap
           )}
           <GlassCard className="space-y-4" aria-labelledby="measure-heading">
             <h2 id="measure-heading">Medidas</h2>
+            {show && waist.length > 0 && (
+              <>
+                {waist.length > 1 && (
+                  <p className="hero-figure deficit">{signed.format(waist[0].value - waist.at(-1)!.value)} <span>cm de cintura desde el primer registro</span></p>
+                )}
+                <TrendChart entries={waist} unit="cm" label="Evolución de la cintura en cm" />
+              </>
+            )}
             <EntryList form={measureForm} journal={journal} rows={measures} addLabel="Registrar medida"
               empty="Sin registros de medidas."
               summarize={row => <p className="font-medium">{measureLabels[row.type]}{show && ` · ${kg.format(row.value)} cm`}</p>} />

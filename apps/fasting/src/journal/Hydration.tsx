@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { GlassCard, SecondaryButton } from '../../../../packages/shared-ui/components'
 import type { EntryOf } from '../data/schemas/journal'
-import { hourlyCautionMl, hydrationTotals, lastHourMl, localDay, recommendedGoalMl } from '../domain/journal/summary'
+import { hourlyCautionMl, hydrationTotals, lastHourMl, localDay, recommendedGoalMl, lastDays } from '../domain/journal/summary'
 import { EntryList, Section } from './EntryList'
 import { beverageForm, beverageLabels } from './forms'
+import { DayBars } from './DayBars'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal, type Journal } from './useJournal'
 
@@ -161,6 +162,16 @@ export default function Hydration({ applyAppearance }: { applyAppearance: ApplyA
                 }}</Section>
               )}
             </EntryList>
+            {show && (
+              <Section title="Gráfico de la semana">{() => (
+                <DayBars tone="water" label="Líquidos de los últimos 7 días" target={goal}
+                  targetText={`meta ${ml.format(goal ?? 0)} ml`} tick={value => `${ml.format(value / 1000)} L`}
+                  days={lastDays(today, 7).reverse().map(date => {
+                    const found = hydrationTotals(all, date)
+                    return { date, value: found.rows.length ? found.total : null, text: `${ml.format(found.total)} ml` }
+                  })} />
+              )}</Section>
+            )}
             {show && <Section title="Meta diaria">{() => <Goal journal={journal} recommended={recommended} />}</Section>}
           </>
         )
