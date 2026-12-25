@@ -308,11 +308,13 @@ test('patrones: explica qué envía, pide confirmación y conserva el resultado'
     JSON.stringify({ url: 'https://ai.example.test', code: 'codigo-de-prueba-largo' })))
   await page.goto('/comidas')
   const meals = page.getByRole('region', { name: 'Comidas de hoy' })
-  const earlier = (days: number) => {
-    const date = new Date(Date.now() - days * 86_400_000)
+  // The browser's calendar, which near midnight differs from the one of the test process.
+  const earlier = (days: number) => page.evaluate(ago => {
+    const date = new Date()
+    date.setDate(date.getDate() - ago)
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  }
-  for (const day of [earlier(2), earlier(1), '']) {
+  }, days)
+  for (const day of [await earlier(2), await earlier(1), '']) {
     await meals.getByRole('button', { name: 'Registrar comida' }).click()
     await meals.getByLabel('Qué comiste').fill('Sopa')
     if (day) await meals.getByLabel('Fecha y hora').fill(`${day}T21:00`)
@@ -722,6 +724,51 @@ test('informe para el médico: se prepara en el teléfono y se guarda como PDF',
   const download = page.waitForEvent('download')
   await card.getByRole('button', { name: 'Guardar o compartir PDF' }).click()
   expect((await download).suggestedFilename()).toMatch(/^ritmo-digestion-\d{4}-\d{2}-\d{2}\.pdf$/)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
+
+test('balance: dice lo que falta, calcula días marcados y dibuja los gráficos', async ({ page }) => {
+  await page.goto('/perfil')
+  await page.getByRole('button', { name: 'Crear mi perfil' }).click()
+  await expect(page.getByRole('heading', { name: 'Personalización' })).toBeVisible()
+  await page.goto('/progreso')
+  const card = page.getByRole('region', { name: 'Balance de energía' })
+  await expect(card).toContainText('un registro de peso, tu estatura, tu edad')
+  await page.goto('/perfil/datos')
+  await page.getByLabel(/Estatura/).fill('175')
+  await page.getByLabel(/Edad/).fill('40')
+  await page.getByRole('button', { name: /^Guardar/ }).click()
+  await expect(page.getByText(/guardad/i).first()).toBeVisible()
+  await page.goto('/progreso')
+  // Invented records of the last five days.
+  await page.evaluate(() => new Promise<void>((done, fail) => {
+    const open = indexedDB.open('ritmo-preview-journal')
+    open.onerror = () => fail(open.error)
+    open.onsuccess = () => {
+      const transaction = open.result.transaction('entries', 'readwrite')
+      for (let ago = 5; ago >= 1; ago--) {
+        const day = new Date(); day.setDate(day.getDate() - ago); day.setHours(12, 0, 0, 0)
+        const at = day.toISOString()
+        const base = () => ({ id: crypto.randomUUID(), revision: 1, createdAt: at, updatedAt: at, at, notes: null })
+        const store = transaction.objectStore('entries')
+        store.put({ ...base(), kind: 'meal', type: null, description: 'Comida de prueba', portion: null, kcalMin: 1600, kcalMax: 1800, items: [] })
+        store.put({ ...base(), kind: 'day' })
+        store.put({ ...base(), kind: 'weight', value: 92 - (5 - ago) * 0.4 })
+      }
+      transaction.oncomplete = () => { open.result.close(); done() }
+    }
+  }))
+  await page.reload()
+  await expect(card).toContainText('Promedio de 5 días completos')
+  await expect(card.getByRole('group', { name: 'Balance de los últimos 14 días' }).getByRole('img')).toHaveCount(5)
+  await expect(card).toContainText('5 de los últimos 28 días')
+  const activity = page.getByRole('region', { name: 'Actividad' })
+  await activity.getByRole('button', { name: 'Registrar actividad' }).click()
+  await activity.getByLabel('Minutos').fill('45')
+  await activity.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(activity).toContainText('Caminar · 45 min · Media')
   await page.setViewportSize({ width: 320, height: 640 })
   await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)

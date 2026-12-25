@@ -1,6 +1,6 @@
 import type { MealItem } from '../data/schemas/meal-analysis'
 import { toLocalInput } from '../domain/fasting/timer'
-import { beverageTypes, mealTypes, measureTypes, symptomLabels, symptomTypes, triggerLabels, triggerTypes, type EntryOf } from '../data/schemas/journal'
+import { activityTypes, beverageTypes, efforts, mealTypes, measureTypes, symptomLabels, symptomTypes, triggerLabels, triggerTypes, type EntryOf } from '../data/schemas/journal'
 import { list, number, text, type EntryForm } from './EntryList'
 
 export { symptomLabels, triggerLabels }
@@ -151,4 +151,24 @@ export const sleepForm: EntryForm<'sleep'> = {
     const bed = new Date(values.bedAt || NaN)
     return { bedAt: Number.isNaN(bed.getTime()) ? '' : bed.toISOString(), quality: number(values.quality) }
   },
+}
+
+export const activityLabels: Record<typeof activityTypes[number], string> = {
+  walk: 'Caminar', run: 'Correr', bike: 'Bicicleta', strength: 'Fuerza o gimnasio', sport: 'Deporte', dance: 'Bailar',
+  chores: 'Oficios o cargar equipos', other: 'Otra',
+}
+export const effortLabels: Record<typeof efforts[number], string> = {
+  light: 'Suave (puedes cantar)', moderate: 'Media (puedes hablar)', vigorous: 'Fuerte (cuesta hablar)',
+}
+
+export const activityForm: EntryForm<'activity'> = {
+  kind: 'activity', name: 'actividad',
+  fields: [
+    { name: 'type', label: 'Actividad', type: 'select', options: Object.entries(activityLabels) },
+    { name: 'minutes', label: 'Minutos', type: 'number' },
+    { name: 'effort', label: 'Intensidad', type: 'select', options: Object.entries(effortLabels) },
+  ],
+  blank: { type: 'walk', minutes: '', effort: 'moderate' },
+  toValues: row => ({ type: row.type, minutes: String(row.minutes), effort: row.effort }),
+  toFields: values => ({ type: values.type, minutes: number(values.minutes), effort: values.effort }),
 }

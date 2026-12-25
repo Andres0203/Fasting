@@ -7,6 +7,8 @@ import { editableMetadata, positiveNumberSchema, utcInstantSchema, uuidSchema } 
 export const beverageTypes = ['water', 'sparkling', 'soda_sugar', 'soda_zero', 'juice', 'coffee', 'tea', 'milk', 'sports', 'other'] as const
 export const mealTypes = ['breakfast', 'lunch', 'dinner', 'snack'] as const
 export const measureTypes = ['waist', 'hip', 'chest', 'arm', 'thigh'] as const
+export const activityTypes = ['walk', 'run', 'bike', 'strength', 'sport', 'dance', 'chores', 'other'] as const
+export const efforts = ['light', 'moderate', 'vigorous'] as const
 export const triggerTypes = ['stress', 'fatigue', 'boredom', 'restriction', 'coffee', 'alcohol', 'other'] as const
 export const triggerLabels: Record<typeof triggerTypes[number], string> = {
   stress: 'Estrés', fatigue: 'Fatiga', boredom: 'Aburrimiento', restriction: 'Restricción',
@@ -37,6 +39,11 @@ export const journalEntrySchema = z.discriminatedUnion('kind', [
     items: z.array(mealItemSchema).max(20).default([]),
   }).refine(row => row.kcalMin === null || row.kcalMax === null || row.kcalMin <= row.kcalMax, { path: ['kcalMax'] }),
   z.strictObject({ ...common, kind: z.literal('weight'), value: positiveNumberSchema }),
+  z.strictObject({
+    ...common, kind: z.literal('activity'), type: z.enum(activityTypes), minutes: z.int().min(1).max(1440), effort: z.enum(efforts),
+  }),
+  // The person says every meal of the day of `at` is recorded. Without it no balance is worked out.
+  z.strictObject({ ...common, kind: z.literal('day') }),
   // `at` is when the person woke up.
   z.strictObject({ ...common, kind: z.literal('sleep'), bedAt: utcInstantSchema, quality: level })
     .refine(row => {
@@ -70,7 +77,7 @@ export type JournalInput = Content<JournalEntry>
 
 // At most one unsaved form per kind. Values are the raw control strings.
 export const journalDraftSchema = z.strictObject({
-  kind: z.enum(['beverage', 'meal', 'weight', 'measure', 'mood', 'digestion', 'sleep']),
+  kind: z.enum(['beverage', 'meal', 'weight', 'measure', 'mood', 'digestion', 'sleep', 'activity']),
   entryId: uuidSchema.nullable(),
   revision: z.int().positive().nullable(),
   values: z.record(z.string(), z.string()),

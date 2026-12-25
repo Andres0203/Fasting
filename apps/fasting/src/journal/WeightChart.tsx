@@ -8,12 +8,14 @@ const HEIGHT = 160
 const PAD = { left: 40, right: 12, top: 12, bottom: 12 }
 
 /** One series over real time. The record list below is its table view. `entries` newest first. */
-export function WeightChart({ entries }: { entries: EntryOf<'weight'>[] }) {
+export function WeightChart({ entries, goal = null }: { entries: EntryOf<'weight'>[]; goal?: number | null }) {
   const [active, setActive] = useState<string | null>(null)
   const rows = [...entries].reverse()
   const times = rows.map(row => Date.parse(row.at))
   const values = rows.map(row => row.value)
-  const low = Math.floor(Math.min(...values) - 1)
+  // The goal line only shares the scale when it is close enough not to flatten the records.
+  const line = goal !== null && Math.abs(goal - values.at(-1)!) <= 15 ? goal : null
+  const low = Math.floor(Math.min(...values, ...(line === null ? [] : [line])) - 1)
   const high = Math.ceil(Math.max(...values) + 1)
   const x = (time: number) => PAD.left + (times.at(-1) === times[0] ? .5 : (time - times[0]) / (times.at(-1)! - times[0]))
     * (WIDTH - PAD.left - PAD.right)
@@ -30,6 +32,20 @@ export function WeightChart({ entries }: { entries: EntryOf<'weight'>[] }) {
             <text x={PAD.left - 6} y={y(value)} textAnchor="end" dominantBaseline="middle">{kg.format(value)}</text>
           </g>
         ))}
+        <defs>
+          <linearGradient id="weight-fill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" className="fill-top" /><stop offset="1" className="fill-bottom" />
+          </linearGradient>
+        </defs>
+        {points.length > 1 && (
+          <polygon fill="url(#weight-fill)" points={`${points[0].cx},${y(low)} ${points.map(point => `${point.cx},${point.cy}`).join(' ')} ${points.at(-1)!.cx},${y(low)}`} />
+        )}
+        {line !== null && (
+          <g>
+            <line className="goal" x1={PAD.left} x2={WIDTH - PAD.right} y1={y(line)} y2={y(line)} />
+            <text x={WIDTH - PAD.right} y={y(line) - 5} textAnchor="end">Objetivo {kg.format(line)}</text>
+          </g>
+        )}
         <polyline points={points.map(point => `${point.cx},${point.cy}`).join(' ')} />
         {points.map(({ row, cx, cy }) => (
           <g key={row.id} tabIndex={0} role="img" aria-label={`${kg.format(row.value)} kg, ${formatInstant(row.at)}`}
