@@ -12,7 +12,8 @@ import { describeFastingWindow, durationLabel, durations } from '../domain/fasti
 import { defaultAppearance, openProfilePreview, type ProfilePreview } from '../domain/profile/preview'
 import { ConfirmDialog } from '../journal/EntryList'
 import { syncReminders } from '../domain/reminders/sync'
-import { localDay } from '../domain/journal/summary'
+import { lastDays, localDay, minutesLabel } from '../domain/journal/summary'
+import { DayBars } from '../journal/DayBars'
 import { DaySummary } from './DaySummary'
 import { profilePaths } from '../shell-paths'
 
@@ -268,6 +269,20 @@ function IdleFast({ preference, since, busy, write, navigate }: {
   )
 }
 
+/** The longest fast that ended on each of the last 14 days, next to the latest chosen duration. */
+function FastBars({ rows }: { rows: FastSession[] }) {
+  const days = lastDays(localDay(new Date().toISOString()), 14).reverse().map(date => {
+    const minutes = rows.filter(row => localDay(row.endedAt!) === date)
+      .map(row => (Date.parse(row.endedAt!) - Date.parse(row.startedAt)) / 60_000)
+    const longest = minutes.length ? Math.max(...minutes) : null
+    return { date, value: longest, text: longest === null ? '' : minutesLabel(longest) }
+  })
+  if (days.every(day => day.value === null)) return null
+  const target = rows[0].targetMinutes
+  return <DayBars tone="fast" label="Horas de ayuno de los últimos 14 días" days={days} target={target}
+    targetText={`orientativo ${durationLabel(target)}`} tick={value => `${Math.round(value / 60)} h`} />
+}
+
 function History({ rows, active, busy, write, register, editing, open, onToggle }: {
   rows: FastSession[]; active: FastSession | null; busy: boolean; write: Write; register: Props['register']; editing: Editing
   open: boolean; onToggle: (open: boolean) => void
@@ -284,6 +299,7 @@ function History({ rows, active, busy, write, register, editing, open, onToggle 
         onToggle={event => onToggle(event.currentTarget.open)}>
       <summary><h2 id="history-heading">Historial de ayunos</h2></summary>
       <div className="space-y-3">
+      {rows.length > 0 && (open || editing.draft !== null) && <FastBars rows={rows} />}
       {rows.length === 0 ? <p>Aquí aparecerán los ayunos que finalices.</p> : (
         <ol className="fast-history" aria-labelledby="history-heading">
           {rows.slice(0, shown).map(row => (

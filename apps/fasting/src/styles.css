@@ -416,3 +416,12 @@ fieldset { min-width: 0; }
 .consistency li { aspect-ratio: 1; border-radius: .35rem; background: var(--background-secondary); }
 .consistency li.noted { background: color-mix(in srgb, var(--deficit) 45%, var(--background-secondary)); }
 .consistency li.complete { background: var(--deficit); }
+
+.day-bars { width: 100%; height: auto; overflow: visible; }
+.day-bars line { stroke: var(--ambient-mineral); stroke-width: 1; }
+.day-bars line.target { stroke: var(--text-secondary); stroke-dasharray: 4 4; }
+.day-bars text { fill: var(--text-secondary); font-size: .65rem; font-variant-numeric: tabular-nums; }
+.day-bars .hit { fill: transparent; }
+.day-bars.water .bar { fill: var(--water); }
+.day-bars.fast .bar { fill: var(--accent); }
+.day-bars .bar.active { stroke: var(--text-primary); stroke-width: 1.5; }
