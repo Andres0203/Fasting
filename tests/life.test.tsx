@@ -85,7 +85,7 @@ it('el compañero distingue lo observado, respeta el área apagada y nunca presi
   const moment: Moment = { personality: 'calm', today, away: 0, pause: null, weekMet: true, everRecorded: true, insights: [], earned: 10 }
   expect(companionMessage(moment).mood).toBe('happy')
   // A hard moment is accompanied, not celebrated.
-  expect(companionMessage({ ...moment, insights: [{ id: 'hard-moment', kind: 'fact', detail: '' }] }).mood).toBe('calm')
+  expect(companionMessage({ ...moment, insights: [{ id: 'hard-moment', kind: 'fact', detail: '' }] }).mood).toBe('caring')
   expect(companionMessage({ ...moment, earned: 0, away: 5 }).mood).toBe('welcome')
   for (const personality of ['calm', 'playful', 'direct', 'minimal'] as const) {
     for (const away of [0, 9]) {

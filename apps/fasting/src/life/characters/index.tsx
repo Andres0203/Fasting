@@ -10,7 +10,7 @@ export const characters: Record<typeof characterIds[number], { name: string; Dra
   capybara: { name: 'Capibara', Draw: Capybara },
 }
 
-const moods: Record<Mood, string> = { calm: 'tranquilo', happy: 'contento', welcome: 'saludando', resting: 'descansando' }
+const moods: Record<Mood, string> = { calm: 'tranquilo', happy: 'contento', welcome: 'saludando', resting: 'descansando', caring: 'acompañándote' }
 
 type CompanionProps = CharacterProps & {
   character: typeof characterIds[number]
@@ -23,10 +23,10 @@ export function Companion({ character, mood, accessory, still, touch }: Companio
   const { name, Draw } = characters[character]
   const [petted, setPetted] = useState(false)
   const drawing = (
-    <svg className={`pet ${mood}${still ? ' still' : ''}${petted ? ' petted' : ''}`} viewBox="0 0 164 130"
+    <svg className={`pet ${mood}${still ? ' still' : ''}${petted ? ' petted' : ''}`} viewBox="0 0 168 160"
       role="img" aria-label={`${name} ${moods[mood]}`}>
       <Draw mood={petted ? 'happy' : mood} accessory={accessory} />
-      {petted && <path className="pet-heart" d="M66 30c-8 -12 -24 -2 -12 10l12 10l12 -10c12 -12 -4 -22 -12 -10z" />}
+      {petted && <path className="pet-heart" d="M140 100c-8 -12 -24 -2 -12 10l12 10l12 -10c12 -12 -4 -22 -12 -10z" />}
     </svg>
   )
   if (!touch) return drawing

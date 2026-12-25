@@ -1,91 +1,116 @@
-import { useId } from 'react'
 import type { CharacterProps } from './index'
 
-/** A capybara sitting in profile. Replace this file to change the character; the rules do not notice. */
+/** A cartoon capybara in three quarters. Replace this file to change the character; the rules do not notice. */
 export function Capybara({ mood, accessory }: CharacterProps) {
-  const id = useId()
-  const fur = `url(#${id}fur)`
-  const closed = mood === 'happy' || mood === 'resting'
+  const happy = mood === 'happy'
+  const asleep = mood === 'resting'
+  const open = happy || mood === 'welcome'
+  const paw = (d: string) => <path className="pet-paw-fill" d={d} />
   return (
     <g>
-      <defs>
-        <linearGradient id={`${id}fur`} x1="0" y1="0" x2="0.25" y2="1">
-          <stop offset="0" className="pet-light" />
-          <stop offset="1" className="pet-deep" />
-        </linearGradient>
-      </defs>
-      <ellipse className="pet-ground" cx="78" cy="119" rx="70" ry="7" />
-      <path className="pet-ripple" d="M14 121q12 4 24 0M112 122q12 4 26 0" />
+      <ellipse className="pet-ground" cx="80" cy="151" rx="70" ry="7" />
       <g className="pet-grass">
-        <path d="M16 118q-1 -12 -7 -18M17 118q1 -14 4 -22M19 118q5 -9 11 -13" />
-        <path d="M142 118q0 -11 -5 -17M144 118q3 -10 9 -15" />
+        <path d="M18 150q-1 -12 -8 -19M19 150q2 -15 5 -24M21 150q5 -9 12 -13" />
+        <path d="M141 150q0 -12 -6 -18M143 150q3 -11 10 -15" />
       </g>
 
       <g className="pet-body">
-        {/* far legs */}
-        <path className="pet-far" d="M94 92h11v24q0 3 -5.5 3t-5.5 -3z" />
-        {/* barrel body */}
-        <path fill={fur} d="M24 96C16 66 36 45 66 45c20 0 34 3 44 14c10 12 10 32 2 45c-8 12 -24 14 -50 14c-21 0 -34 -6 -38 -22z" />
-        <path className="pet-belly" d="M54 112c14 5 34 5 46 -3c-4 9 -18 11 -30 10c-7 0 -13 -3 -16 -7z" />
-        {/* folded hind leg */}
-        <path className="pet-haunch" d="M32 96c0 -16 12 -26 26 -24c13 2 20 14 18 27c-2 9 -8 13 -14 15l14 1q6 1 5 4t-8 3h-27c-9 -4 -14 -14 -14 -26z" />
-        <path className="pet-line thin" d="M68 116v4M74 116.5v3.500" />
-        {/* near front leg */}
-        <g className={mood === 'welcome' ? 'pet-paw waving' : 'pet-paw'}>
-          <path fill={fur} d="M100 88q9 -3 13 4l-1 23q1 4 6 4t4 2t-8 1h-10q-4 -1 -4 -6z" />
-          <path className="pet-line thin" d="M112 117.500v3M117 118v2.500" />
-        </g>
-        <path className="pet-strokes" d="M40 68l5 -4M52 58l6 -3M68 53l6 -2M34 82l3 -5M86 70l4 3M90 82l3 4M48 70l4 -2M76 62l5 1" />
+        {/* pear-shaped body, sitting upright */}
+        <path className="pet-fur pet-outline" d="M50 72C46 92 29 104 30 126C31 146 52 149 80 149C112 149 130 144 129 122C128 104 114 96 113 82Z" />
+        <path className="pet-line" d="M52 100q-2 10 -12 16M46 128q4 12 14 15" />
+        <path className="pet-paw-fill" d="M44 150q0 -9 14 -9t15 7q1 4 -4 3.500h-21q-4 0 -4 -1.500z" />
+        <path className="pet-paw-fill" d="M95 150q0 -9 14 -9t15 7q1 4 -4 3.500h-21q-4 0 -4 -1.500z" />
+        <path className="pet-line thin" d="M53 147v4M60 147v4M104 147v4M111 147v4" />
 
         <g className="pet-head">
-          <path className="pet-far pet-ear late" d="M93 30q-4 -13 5 -15q8 1 6 14z" />
-          {/* long, blunt-muzzled head */}
-          <path fill={fur} d="M76 70C74 46 84 28 102 27c10 -1 18 3 28 6c12 3 20 8 21 18c1 9 0 19 -7 23c-9 5 -20 2 -30 7c-10 6 -20 10 -28 7c-7 -3 -9 -10 -10 -18z" />
-          <path className="pet-muzzle" d="M134 34c11 3 17 8 17 18c1 9 0 18 -7 22c-6 3 -13 2 -18 3c-6 -12 -5 -32 8 -43z" />
+          <g className="pet-ear late">
+            <path className="pet-fur pet-outline" d="M72 32C68 14 84 8 89 17C93 25 90 31 86 34Z" />
+            <path className="pet-inner" d="M77 29C74 19 83 15 85 21C86 26 84 29 82 30Z" />
+          </g>
+          {/* head */}
+          <path className="pet-fur pet-outline" d="M40 74C35 48 50 28 76 29C94 30 102 26 122 27C144 28 155 44 153 64C151 85 139 95 121 94C106 93 98 102 80 101C58 100 44 92 40 74Z" />
           <g className="pet-ear">
-            <path fill={fur} d="M84 34q-7 -15 4 -18q11 -1 9 16z" />
-            <path className="pet-inner" d="M87 30q-3 -9 2 -10q6 0 4 10z" />
+            <path className="pet-fur pet-outline" d="M51 42C34 38 33 17 46 15C60 13 66 27 62 37Z" />
+            <path className="pet-inner" d="M50 35C42 32 41 22 47 21C55 20 58 28 56 34Z" />
           </g>
-          {closed
-            ? <path className="pet-line" d="M108 42q5 -4 10 0" />
-            : (
-              <g className="pet-eye-open">
-                <ellipse className="pet-eye" cx="113" cy="42" rx="3.600" ry="3.900" />
-                <circle className="pet-glint" cx="114.500" cy="40.500" r="1.200" />
-              </g>
-            )}
-          <path className="pet-line thin" d="M107 35q6 -3 12 0" />
-          <g className="pet-nose">
-            <path className="pet-eye" d="M140 42q5 -1 6 3q-3 3 -7 0q-1 -2 1 -3z" />
-            <path className="pet-line thin" d="M149 46q-1 4 -3 5" />
-          </g>
-          <path className="pet-line" d="M148 64q-8 5 -18 2q-3 -1 -5 -4" />
-          <path className="pet-whiskers" d="M138 56l15 -3M138 60l15 2M137 64l12 6" />
-          <ellipse className="pet-blush" cx="112" cy="55" rx="6" ry="3.500" />
-          <path className="pet-strokes" d="M90 45l5 -3M94 56l4 -1M104 66l5 -1" />
 
-          {accessory === 'leaf' && <path className="pet-leaf" d="M106 28q-2 -18 17 -20q1 18 -17 20z" />}
+          {/* the big blunt muzzle */}
+          <g className="pet-nose">
+            <path className="pet-muzzle pet-outline" d="M114 31C136 24 155 40 153 63C151 84 139 93 124 92C109 91 105 78 107 63C108 48 104 35 114 31Z" />
+            <path className="pet-nostril" d="M119 43q6 0 9 5M147 42q-5 1 -7 6" />
+            <path className="pet-line" d="M135 50q-2 10 -1 19" />
+            {open ? (
+              <g>
+                <path className="pet-mouth" d="M122 70q12 5 24 -1q-1 16 -12 16t-12 -15z" />
+                <path className="pet-tongue" d="M127 80q6 -5 13 0q-6 7 -13 0z" />
+              </g>
+            ) : <path className="pet-line" d={asleep ? 'M129 74q5 3 11 0' : 'M121 69q6 8 13 0q6 8 13 -1'} />}
+            <path className="pet-shine" d="M112 41q4 -7 12 -8" />
+          </g>
+          <path className="pet-whiskers" d="M149 62l13 -3M149 68l13 3M111 68l-10 1M112 74l-9 5" />
+
+          {asleep || happy ? (
+            <path className="pet-line bold" d={asleep ? 'M76 54q10 9 21 0' : 'M76 58q10 -13 21 0'} />
+          ) : (
+            <g className="pet-eyes">
+              <ellipse className="pet-eye" cx="88" cy="55" rx="9" ry="10.500" />
+              <circle className="pet-glint" cx="91.500" cy="51" r="3.800" />
+              <circle className="pet-glint" cx="84.500" cy="60" r="1.800" />
+              <path className="pet-line thin" d="M80 49l-4 -3M82 46l-2 -4" />
+            </g>
+          )}
+          <path className="pet-line bold" d={mood === 'caring' ? 'M78 40q10 -1 19 -7' : 'M77 39q9 -7 20 -3'} />
+          <ellipse className="pet-blush" cx="80" cy="76" rx="12" ry="7" />
+
+          {accessory === 'leaf' && <path className="pet-leaf pet-outline" d="M100 29q-6 -24 22 -26q2 23 -22 26z" />}
           {accessory === 'flower' && (
             <g className="pet-flower">
-              {[0, 72, 144, 216, 288].map(angle => <ellipse key={angle} cx="100" cy="21" rx="3.800" ry="6.500" transform={`rotate(${angle} 100 28)`} />)}
-              <circle className="pet-light-dot" cx="100" cy="28" r="3.800" />
+              {[0, 72, 144, 216, 288].map(angle => <ellipse key={angle} className="pet-outline" cx="104" cy="17" rx="5.500" ry="9" transform={`rotate(${angle} 104 27)`} />)}
+              <circle className="pet-light-dot pet-outline" cx="104" cy="27" r="5.500" />
             </g>
           )}
         </g>
-        {accessory === 'scarf' && <path className="pet-scarf" d="M80 66q14 18 40 10l-1 9q-10 5 -19 4l4 17l-11 -2l-4 -16q-9 -5 -9 -22z" />}
+        {accessory === 'scarf' && <path className="pet-scarf pet-outline" d="M46 89q30 22 76 6l2 11q-14 9 -30 10l-3 18l-13 -3l-1 -16q-18 -3 -31 -14z" />}
+
+        {mood === 'caring' ? (
+          <g>
+            <path className="pet-held pet-outline" d="M93 108c-8 -15 -31 -3 -17 13l17 16l17 -16c14 -16 -9 -28 -17 -13z" />
+            {paw('M61 113q10 -3 17 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-5 -1 -7 -6z')}
+            {paw('M125 113q-10 -3 -17 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q5 -1 7 -6z')}
+          </g>
+        ) : (
+          <g>
+            <g className="pet-fruit">
+              <path className="pet-line" d="M93 104q-1 -8 3 -13" />
+              <circle className="pet-tangerine pet-outline" cx="93" cy="122" r="19" />
+              <path className="pet-leaf pet-outline" d="M94 101C86 89 70 92 66 102C76 112 90 110 94 101Z" />
+              <path className="pet-vein" d="M71 102q11 -3 21 -2" />
+              <ellipse className="pet-fruit-shine" cx="102" cy="114" rx="6" ry="5" />
+            </g>
+            {mood === 'welcome'
+              ? <g className="pet-wave">{paw('M46 108q-16 -8 -22 -20q-5 -2 -3 -6t5 -2q0 -5 4 -4t3 5q4 -2 5 2t-2 6q8 8 17 10z')}</g>
+              : paw('M58 112q11 -4 19 5q4 2 3 5t-6 1q1 5 -3 5t-6 -3q-6 -1 -9 -7z')}
+            {paw('M129 112q-11 -4 -19 5q-4 2 -3 5t6 1q-1 5 3 5t6 -3q6 -1 9 -7z')}
+          </g>
+        )}
       </g>
 
-      {mood !== 'resting' && (
+      {!asleep && (
         <g className="pet-butterfly">
-          <g transform="translate(30 30)">
-            <path className="pet-wing" d="M0 0q-11 -11 -11 -1q0 8 11 3z" />
-            <path className="pet-wing right" d="M0 0q11 -11 11 -1q0 8 -11 3z" />
-            <path className="pet-line thin" d="M0 -3v8" />
+          <g transform="translate(17 52)">
+            <path className="pet-wing" d="M0 0q-13 -13 -13 -1q0 10 13 3z" />
+            <path className="pet-wing right" d="M0 0q13 -13 13 -1q0 10 -13 3z" />
+            <path className="pet-line thin" d="M0 -3v9M0 -3l-3 -4M0 -3l3 -4" />
           </g>
         </g>
       )}
-      {mood === 'happy' && <g className="pet-sparks"><circle cx="58" cy="28" r="3" /><circle cx="152" cy="20" r="2.500" /><circle cx="72" cy="14" r="2" /></g>}
-      {mood === 'resting' && <g className="pet-sleep"><text x="134" y="24">z</text><text x="146" y="13">z</text></g>}
+      {happy && <path className="pet-sparks" d="M16 16l3 7l7 3l-7 3l-3 7l-3 -7l-7 -3l7 -3zM156 14l2.500 6l6 2.500l-6 2.500l-2.500 6l-2.500 -6l-6 -2.500l6 -2.500zM150 104l2 4l4 2l-4 2l-2 4l-2 -4l-4 -2l4 -2z" />}
+      {asleep && (
+        <>
+          <circle className="pet-bubble" cx="152" cy="56" r="7" />
+          <g className="pet-sleep"><text x="138" y="22">z</text><text x="150" y="9">z</text></g>
+        </>
+      )}
     </g>
   )
 }
