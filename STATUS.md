@@ -135,3 +135,6 @@ Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-lif
 
 ## Acompañamiento G04, G06 y G07 — integrado (PR #46)
 [Registro](docs/tasks/7.2-acompanamiento.md). Servidor publicado de nuevo.
+
+## Despensa por foto y voz — integrada (PR #47)
+[Registro](docs/tasks/8.0-despensa-rapida.md). Servidor publicado de nuevo.

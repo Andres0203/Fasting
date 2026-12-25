@@ -1,5 +1,6 @@
 import { mealAnalysisSchema, type AnalysisRequest, type EstimateRequest } from '../data/schemas/meal-analysis'
 import { menuSchema, type MenuRequest } from '../data/schemas/menu'
+import { pantrySchema, type PantryRequest } from '../data/schemas/pantry'
 import { patternsSchema, type PatternsRequest } from '../data/schemas/patterns'
 import { recipesSchema, type RecipesRequest } from '../data/schemas/recipes'
 
@@ -94,4 +95,10 @@ export async function adviseMenu(config: CameraConfig, request: MenuRequest) {
   const menu = menuSchema.safeParse(await send(config, '/menu', request))
   if (!menu.success) throw new Error(messages.incomplete)
   return menu.data
+}
+
+export async function readPantry(config: CameraConfig, request: PantryRequest) {
+  const reading = pantrySchema.safeParse(await send(config, '/pantry', request))
+  if (!reading.success) throw new Error(messages.incomplete)
+  return reading.data
 }

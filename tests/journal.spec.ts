@@ -871,3 +871,34 @@ test('Ritmo Life: suma lo que ya se registra, se personaliza, se apaga y se copi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
   expect(external).toEqual([])
 })
+
+test('despensa: varios a la vez, por texto o foto, siempre con revisión', async ({ page }) => {
+  let sent: Record<string, unknown> = {}
+  await page.route('https://ritmo-pantry.test/pantry', async route => {
+    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    sent = route.request().postDataJSON()
+    return route.fulfill({ headers, json: { items: [{ name: 'Yogur', quantity: '1', place: 'fridge' }, { name: 'Leche', quantity: '', place: 'fridge' }], note: '' } })
+  })
+  await page.goto('/comidas')
+  await page.evaluate(() => localStorage.setItem('ritmo-camera', JSON.stringify({ url: 'https://ritmo-pantry.test', code: 'codigo-de-prueba-largo' })))
+  await page.reload()
+  await page.getByRole('group', { name: 'Secciones de Comidas' }).getByRole('button', { name: 'Despensa' }).click()
+  await page.getByText('Añadir varios a la vez').click()
+  await page.getByLabel('Dicta o escribe').fill('dos huevos, leche')
+  await page.getByRole('button', { name: 'Revisar la lista' }).click()
+  await page.getByRole('button', { name: 'Guardar 2 en la despensa' }).click()
+  await expect(page.getByRole('list', { name: 'Despensa', exact: true })).toContainText('Huevos · dos')
+  await page.getByLabel('Foto de la nevera o la despensa').setInputFiles({ name: 'nevera.png', mimeType: 'image/png', buffer: await page.screenshot() })
+  expect(sent).toEqual({})
+  await page.getByRole('button', { name: 'Enviar foto' }).click()
+  const review = page.getByRole('list', { name: 'Productos por revisar' })
+  // What is already at home starts unticked.
+  await expect(review.getByRole('checkbox', { name: /Leche/ })).not.toBeChecked()
+  await page.getByRole('button', { name: 'Guardar 1 en la despensa' }).click()
+  await expect(page.getByRole('list', { name: 'Nevera' })).toContainText('Yogur')
+  expect(Object.keys(sent)).toEqual(['image'])
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
+})
