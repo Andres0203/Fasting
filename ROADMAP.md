@@ -14,7 +14,7 @@ Gamificación saludable y acompañamiento. Propósito: que cuidarse resulte grat
 
 ## Dependencias y conflictos
 - Sin PR abiertos al empezar G01: no hay conflictos con desarrollos activos.
-- G04 se apoya en B01–B05 (integrados). B06, retroalimentación de recomendaciones, sigue pendiente y alimentaría «estrategias que funcionaron».
+- G04 se apoya en B01–B06.
 - El entorno de G05 puede ajustarse tras la revisión del propietario; queda pendiente una revisión general de la interfaz.
 - G06 depende de la entrega de avisos en iPhone, aún sin comprobar.
 

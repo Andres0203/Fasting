@@ -19,7 +19,7 @@ const basics = new Set(['agua', 'sal', 'pimienta', 'aceite', 'aceite vegetal', '
 export type Seen = { name: string; days: number }
 export type UsualDish = Seen & { meal: typeof mealTypes[number] | null }
 export type Hypothesis = { subject: 'like' | 'dislike'; name: string; dishes: string[] }
-export type Dish = { title: string; rating: 'liked' | 'changes' | 'disliked'; changes: string }
+export type Dish = { title: string; rating: 'liked' | 'changes' | 'disliked'; changes: string; hungry: boolean }
 
 const daysAgo = (date: string, today: string) => Math.round((Date.parse(today) - Date.parse(date)) / 86_400_000)
 const within = (date: string, today: string, days: number) => {
@@ -43,7 +43,8 @@ function often<T>(rows: readonly { key: string; day: string; value: T }[]) {
 export function culinaryMemory(entries: readonly JournalEntry[], records: readonly KitchenRecord[], today: string) {
   const tastes = effectiveTastes(records)
   const enabled = learns(records, 'cooking')
-  const verdicts = records.filter(row => row.kind === 'verdict')
+  // Newest first: when only some answers fit in a request, the latest ones go.
+  const verdicts = records.filter(row => row.kind === 'verdict').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   const answered = (subject: Subject, name: string) =>
     verdicts.find(row => row.subject === subject && plain(row.name) === plain(name))?.answer
   // What the person declared always wins over what was observed.
@@ -110,7 +111,7 @@ export function culinaryMemory(entries: readonly JournalEntry[], records: readon
     dislikes: confirmed('dislike'),
     /** Cooked and rated, newest first, leaving out what mentions a restriction. */
     cooked: rated.filter(dish => !restricted(`${dish.title}, ${dish.ingredients.join(', ')}`))
-      .map((dish): Dish => ({ title: dish.title, rating: dish.rating!, changes: dish.changes })),
+      .map((dish): Dish => ({ title: dish.title, rating: dish.rating!, changes: dish.changes, hungry: dish.satiety === 'hungry' })),
     avoid: enabled ? [...new Set([
       ...rated.filter(dish => dish.rating === 'disliked').map(dish => dish.title),
       ...verdicts.filter(row => row.subject === 'recipe' && row.answer === 'rejected').map(row => row.name),

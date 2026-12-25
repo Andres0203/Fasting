@@ -35,7 +35,8 @@ export function recipeMemory(memory: CulinaryMemory, meal: Meal): RecipeMemory |
     frequent: memory.ingredients.map(row => row.name).filter(name => !said.has(plain(name))).slice(0, 12),
     usualDishes: memory.dishes.filter(row => row.meal === meal).slice(0, 5).map(row => row.name),
     liked: memory.cooked.filter(dish => dish.rating !== 'disliked').slice(0, 8)
-      .map(dish => ({ title: dish.title, changes: dish.changes.slice(0, 160) })),
+      // Said by the person when rating it; it travels with the changes, so the server needs nothing new.
+      .map(dish => ({ title: dish.title, changes: [dish.hungry && 'Me dejó con hambre.', dish.changes].filter(Boolean).join(' ').slice(0, 160) })),
     avoid: memory.avoid.slice(0, 10),
     minutes: memory.cookingMinutes,
   }

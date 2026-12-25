@@ -138,3 +138,6 @@ Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-lif
 
 ## Despensa por foto y voz — integrada (PR #47)
 [Registro](docs/tasks/8.0-despensa-rapida.md). Servidor publicado de nuevo.
+
+## Aprendizaje B06 — integrado (PR #48)
+[Registro](docs/tasks/8.1-aprendizaje-b06.md). Sin cambios en el servidor.

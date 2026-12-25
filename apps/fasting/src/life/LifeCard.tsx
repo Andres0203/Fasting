@@ -2,7 +2,7 @@ import type { MouseEventHandler } from 'react'
 import { GlassCard } from '../../../../packages/shared-ui/components'
 import { dismissable, sources } from '../domain/life/insights'
 import type { ApplyAppearance } from '../journal/useDisplay'
-import { profilePaths } from '../shell-paths'
+import { profilePaths, shellDestinations } from '../shell-paths'
 import { Companion } from './characters'
 import { useLife } from './useLife'
 
@@ -19,6 +19,7 @@ export default function LifeCard({ applyAppearance, navigate }: { applyAppearanc
       <div className="space-y-1">
         <p aria-live="polite">{message.text}{earned > 0 && <strong> +{earned} XP</strong>}</p>
         {message.insight && <p className="life-source">{sources[message.insight.kind]}</p>}
+        {message.insight?.id === 'not-filling' && <p><a href={shellDestinations[1]} onClick={navigate}>Ver recetas en Comidas</a></p>}
         {message.reflect && <p><a href={profilePaths.life} onClick={navigate}>Hacer la reflexión</a></p>}
         {message.insight && dismissable(message.insight.id) && (
           <button type="button" className="life-less" onClick={() => void write(store => store.quiet(message.insight!.id, today))}>
