@@ -59,10 +59,27 @@ export default function RemindersCard() {
               <input type="checkbox" checked={value.fast} onChange={event => setValue({ ...value, fast: event.target.checked })} />
               Cuando el ayuno llegue a la duración elegida
             </label>
+            <label className="choice">
+              <input type="checkbox" checked={value.weekly} onChange={event => setValue({ ...value, weekly: event.target.checked })} />
+              Invitación semanal a mirar cómo te fue
+            </label>
+            {value.weekly && (
+              <>
+                <label className="profile-field">Día
+                  <select value={value.weekday} onChange={event => setValue({ ...value, weekday: Number(event.target.value) })}>
+                    {['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
+                      .map((label, day) => <option key={label} value={day}>{label}</option>)}
+                  </select>
+                </label>
+                <label className="profile-field">Hora
+                  <input type="time" value={value.weeklyTime} onChange={event => setValue({ ...value, weeklyTime: event.target.value })} />
+                </label>
+              </>
+            )}
             <p className="text-muted">Tu servidor guardará la dirección de avisos de este teléfono y las horas. El aviso
               no lleva datos de salud y puede llegar con algunos minutos de diferencia.</p>
             <div className="flex flex-wrap gap-2">
-              <PrimaryButton type="submit" disabled={working || (!value.water && !value.fast)}>
+              <PrimaryButton type="submit" disabled={working || (!value.water && !value.fast && !value.weekly)}>
                 {active ? 'Guardar avisos' : 'Activar avisos'}
               </PrimaryButton>
               {active && <SecondaryButton disabled={working} onClick={() => void run(testReminder, 'Aviso de prueba enviado.')}>

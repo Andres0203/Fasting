@@ -120,3 +120,16 @@ it('no deshace lo que otro teléfono cambia mientras se envía un aviso', async 
   await server.alarm()
   expect(values.get('devices')).toEqual([])
 })
+
+it('la invitación semanal es opcional, cae en el día elegido y se repite cada semana', async () => {
+  // 2030-01-10 is a Thursday; 18:00 on Sunday in Bogota.
+  const sunday = at('2030-01-13T23:00:00Z')
+  expect(nextTime(['18:00'], 'America/Bogota', Date.now(), 0)).toBe(sunday)
+  await post('/push/sync', { ...schedule, water: [], fastEnd: null, weekly: { weekday: 0, time: '18:00' } })
+  expect(alarm).toBe(sunday)
+  vi.setSystemTime(sunday)
+  await server.alarm()
+  expect(push).toHaveBeenCalledTimes(1)
+  expect(alarm).toBe(sunday + 7 * 86_400_000)
+  expect((await post('/push/sync', { ...schedule, weekly: { weekday: 7, time: '18:00' } })).status).toBe(400)
+})

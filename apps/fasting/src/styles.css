@@ -555,3 +555,4 @@ fieldset { min-width: 0; }
 @keyframes g-drift { to { transform: translateX(40px); } }
 @keyframes g-hover { 50% { transform: translateY(-5px); } }
 @keyframes g-sway { 50% { transform: rotate(2.500deg); } }
+.life-less { background: none; border: 0; padding: 0; min-height: 44px; text-decoration: underline; font-size: .75rem; color: var(--text-primary); cursor: pointer; }

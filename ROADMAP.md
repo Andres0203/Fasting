@@ -7,10 +7,10 @@ Gamificación saludable y acompañamiento. Propósito: que cuidarse resulte grat
 | G01 | Motor de gamificación: reglas, experiencia, niveles, logros, límites, sin duplicados | Primera versión |
 | G02 | Constancia flexible: meta propia, semana y mes, descansos, retomar | Primera versión |
 | G03 | Compañero: personaje sustituible, estados, animaciones, mensajes locales, tarjeta en Hoy | Integrada; capibara de caricatura |
-| G04 | Inteligencia personalizada: más señales del aprendizaje y IA solo donde aporte | Interfaz local preparada (`domain/life/insights.ts`); sin IA |
+| G04 | Inteligencia personalizada: más señales del aprendizaje y IA solo donde aporte | Primera versión local; sin IA |
 | G05 | Entorno evolutivo (Semilla, Crecimiento, Equilibrio, Bienestar), escenarios y más accesorios | Primera versión, pendiente de revisión gráfica |
-| G06 | Acompañamiento proactivo: avisos opcionales y reflexiones periódicas | Pendiente; reutiliza los recordatorios existentes |
-| G07 | Evaluación: utilidad, carga de interacción, rendimiento, consumo | Pendiente; requiere uso real |
+| G06 | Acompañamiento proactivo: avisos opcionales y reflexiones periódicas | Primera versión; el aviso semanal necesita publicar el servidor |
+| G07 | Evaluación: utilidad, carga de interacción, rendimiento, consumo | Revisión técnica hecha; la utilidad se evalúa con uso real |
 
 ## Dependencias y conflictos
 - Sin PR abiertos al empezar G01: no hay conflictos con desarrollos activos.

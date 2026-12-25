@@ -26,12 +26,17 @@ registerRoute(new NavigationRoute(createHandlerBoundToURL(`${appBase}index.html`
 self.addEventListener('push', event => {
   event.waitUntil((async () => {
     const saved = await (await caches.open('ritmo-reminders')).match(`${appBase}reminders.json`)
-    const schedule = saved ? await saved.json().catch(() => null) as { fastEnd?: string | null; water?: string[] } | null : null
+    const schedule = saved ? await saved.json().catch(() => null) as { fastEnd?: string | null; water?: string[]; weekly?: { weekday: number; time: string } } | null : null
     const fasting = !!schedule?.fastEnd && Math.abs(Date.now() - Date.parse(schedule.fastEnd)) < 15 * 60_000
+    const now = new Date()
+    const weekly = schedule?.weekly
+    const review = !!weekly && weekly.weekday === now.getDay()
+      && Math.abs(now.getHours() * 60 + now.getMinutes() - (Number(weekly.time.slice(0, 2)) * 60 + Number(weekly.time.slice(3, 5)))) < 30
     const body = fasting ? 'Tu ayuno llegó a la duración que elegiste. Puedes finalizar cuando quieras.'
+      : review ? 'Si te apetece, mira cómo te fue la semana.'
       : schedule?.water?.length ? 'Un vaso de agua, si te apetece.' : 'Tus avisos funcionan.'
     // Every push must show something, or the phone withdraws the permission.
-    await self.registration.showNotification('Ritmo', { body, tag: fasting ? 'fast' : 'water', icon: `${appBase}icons/ritmo-192.png` })
+    await self.registration.showNotification('Ritmo', { body, tag: fasting ? 'fast' : review ? 'week' : 'water', icon: `${appBase}icons/ritmo-192.png` })
   })())
 })
 

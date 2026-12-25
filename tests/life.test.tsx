@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import type { JournalEntry } from '../apps/fasting/src/data/schemas/journal'
 import type { KitchenRecord } from '../apps/fasting/src/data/schemas/kitchen'
 import { defaultSettings, type LifeRecord } from '../apps/fasting/src/data/schemas/life'
+import { reviewDue } from '../apps/fasting/src/domain/life/constancy'
 import { lifeState, type LifeInput } from '../apps/fasting/src/domain/life/engine'
 import { insights } from '../apps/fasting/src/domain/life/insights'
 import { companionMessage, type Moment } from '../apps/fasting/src/domain/life/messages'
@@ -105,4 +106,23 @@ it('el jardín crece con lo acumulado y no se marchita al borrar', () => {
   const life = grown.pending.map(key => lifeRow({ kind: 'unlock', key }))
   expect(state({ life }).garden).toEqual(grown.garden)
   expect(state({ life }).level).toBe(1)
+})
+
+it('propone sin insistir: sugerencias por turnos, silencio pedido y reflexión al cerrar la semana', () => {
+  const night = (hours: number): JournalEntry => ({ ...base(at(0, 9)), kind: 'sleep', bedAt: new Date(2026, 3, 5, 9 - hours).toISOString(), quality: null })
+  expect(insights([night(5)], [], today).map(row => row.id)).toEqual(['short-sleep'])
+  expect(insights([night(8)], [], today)).toEqual([])
+  const cooked = (ago: number) => ({ ...base(at(ago)), kind: 'cooked', title: 'Sopa', date: `2026-04-0${5 - ago}`,
+    ingredients: [], rating: null, satiety: 'hungry', minutes: null, changes: '' }) as unknown as KitchenRecord
+  expect(insights([], [cooked(1), cooked(2)], today).map(row => row.id)).toEqual(['not-filling'])
+
+  const quiet = lifeRow({ kind: 'quiet', topic: 'short-sleep', date: today })
+  expect(state({ life: [quiet] }).quieted.has('short-sleep')).toBe(true)
+  expect(state({ life: [quiet], today: '2026-05-20' }).quieted.size).toBe(0)
+
+  expect(reviewDue(today, 3, false)).toBe(true)
+  expect(reviewDue(today, 3, true)).toBe(false)
+  expect(reviewDue('2026-04-01', 3, false)).toBe(false)
+  const moment: Moment = { personality: 'calm', today, away: 0, pause: null, weekMet: false, everRecorded: true, insights: [], earned: 0, review: true }
+  expect(companionMessage(moment)).toMatchObject({ reflect: true })
 })

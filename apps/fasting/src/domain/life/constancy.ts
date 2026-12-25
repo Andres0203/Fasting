@@ -38,3 +38,7 @@ export function constancy(days: ReadonlySet<string>, life: readonly LifeRecord[]
     today: pauses.get(today) ?? null,
   }
 }
+
+/** Saturday or Sunday of a week with something recorded and no reflection yet. */
+export const reviewDue = (today: string, activeThisWeek: number, reflected: boolean) =>
+  [0, 6].includes(new Date(`${today}T12:00:00Z`).getUTCDay()) && activeThisWeek >= 2 && !reflected

@@ -5,6 +5,7 @@ import { lastDays, localDay } from '../journal/summary'
 import { achievements } from './achievements'
 import { constancy, weekOf } from './constancy'
 import { gardenOf, gardenReached } from './garden'
+import { quietDays } from './insights'
 import {
   accessoryLevels, comebackEvery, comebackGap, dailyXpLimit, hydrationRewardCapMl, levelStart, rules, type RuleId,
 } from './rules'
@@ -149,6 +150,14 @@ export function lifeState(input: LifeInput) {
       hydration: events.filter(row => row.rule === 'hydration' && recent.has(row.day)).length,
       activity: events.filter(row => row.rule === 'activity' && recent.has(row.day)).length,
     },
+    week: {
+      meals: entries.filter(row => row.kind === 'meal' && weekOf(localDay(row.at)) === weekOf(input.today)).length,
+      activity: events.filter(row => row.rule === 'activity' && weekOf(row.day) === weekOf(input.today)).length,
+      hydration: events.filter(row => row.rule === 'hydration' && weekOf(row.day) === weekOf(input.today)).length,
+      plans: kitchen.filter(row => row.kind === 'plan' && weekOf(localDay(row.createdAt)) === weekOf(input.today)).length,
+    },
+    quieted: new Set(input.life.flatMap(row => row.kind === 'quiet'
+      && dayNumber(input.today) - dayNumber(row.date) < quietDays ? [row.topic] : [])),
     reflection: input.life.find((row): row is LifeOf<'reflection'> => row.kind === 'reflection' && row.week === weekOf(input.today)),
   }
 }

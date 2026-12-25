@@ -47,6 +47,7 @@ export async function syncReminders(force = false) {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     water: waterTimes(settings),
     fastEnd: settings.fast ? await fastEnd() : null,
+    ...(settings.weekly ? { weekly: { weekday: settings.weekday, time: settings.weeklyTime } } : {}),
   }
   const text = JSON.stringify(schedule)
   if (!force && localStorage.getItem(sentKey) === text) return
