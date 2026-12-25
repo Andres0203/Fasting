@@ -141,3 +141,6 @@ Dibujo de caricatura y tarjeta más grande, sobre [7.0](docs/tasks/7.0-ritmo-lif
 
 ## Aprendizaje B06 — integrado (PR #48)
 [Registro](docs/tasks/8.1-aprendizaje-b06.md). Sin cambios en el servidor.
+
+## Balance como ondas — integrado (PR #49)
+[Registro](docs/tasks/6.2-ondas.md). Sin cambios en el servidor.
