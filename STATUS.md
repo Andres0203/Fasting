@@ -121,5 +121,5 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 ## Actividad, balance y gráficos — integrado (PR #41)
 [Registro](docs/tasks/6.0-balance.md). Sin cambios en el servidor.
 
-## Gráficos de ayuno, agua y cintura — en revisión
+## Gráficos de ayuno, agua y cintura — integrado (PR #42)
 [Registro](docs/tasks/6.1-graficos.md). Sin cambios en el servidor.
