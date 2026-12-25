@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { GlassCard, PrimaryButton, SecondaryButton } from '../../../../packages/shared-ui/components'
 import { averageBalance, energyDays, missingForEstimate, sign, tooLittle, type Body, type Day, type Range } from '../domain/energy/balance'
-import { localDay } from '../domain/journal/summary'
+import { lastDays, localDay } from '../domain/journal/summary'
 import { Section } from './EntryList'
 import { dayLabel } from './PeriodTabs'
 import type { Journal } from './useJournal'
@@ -13,71 +13,76 @@ const describe = (value: Range) => sign(value) === 'deficit' ? `Déficit de ${ra
     : 'No se puede determinar si hubo déficit o superávit'
 
 const WIDTH = 320
-const HEIGHT = 180
-const PAD = { left: 44, right: 4, top: 16, bottom: 22 }
+const HEIGHT = 200
+const PAD = { left: 40, right: 4, top: 30, bottom: 30 }
 
-/** One bar per day from the low to the high end of its balance, around the zero line. */
-function BalanceChart({ days }: { days: Day[] }) {
+const middle = (value: Range) => (value.low + value.high) / 2
+
+/** One hump from the line to `peak` and back, so the days read as one wave. */
+const wave = (from: number, width: number, zero: number, peak: number) => {
+  const at = (share: number) => from + width * share
+  return `M${at(0)} ${zero}C${at(.22)} ${zero} ${at(.22)} ${peak} ${at(.5)} ${peak}S${at(.78)} ${zero} ${at(1)} ${zero}Z`
+}
+
+/**
+ * Each day as a wave from the maintenance line: up is a deficit, down a surplus, as tall as the middle
+ * of its range. Only days marked as complete draw one, so a half-recorded day never looks like a deficit.
+ */
+function WaveChart({ days }: { days: Day[] }) {
   const [active, setActive] = useState<string | null>(null)
   const found = days.filter(day => day.balance)
-  const reach = Math.ceil(Math.max(500, ...found.flatMap(day => [Math.abs(day.balance!.low), Math.abs(day.balance!.high)])) / 500) * 500
+  const reach = Math.ceil(Math.max(500, ...found.map(day => Math.abs(middle(day.balance!)))) / 500) * 500
   const y = (value: number) => PAD.top + (reach - value) / (2 * reach) * (HEIGHT - PAD.top - PAD.bottom)
   const slot = (WIDTH - PAD.left - PAD.right) / days.length
   const shown = found.find(day => day.date === active) ?? found.at(-1)
+  const spend = shown?.spend ?? days.findLast(day => day.spend)?.spend
+  const short = (date: string) => `${Number(date.slice(8))}/${Number(date.slice(5, 7))}`
 
   return (
     <figure className="space-y-2">
       <svg className="energy-chart" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="group" aria-label={`Balance de los últimos ${days.length} días`}>
         <text x={PAD.left} y={10}>Déficit ↑</text>
-        <text x={PAD.left} y={HEIGHT - 4}>Superávit ↓</text>
-        {[reach, 0, -reach].map(value => (
+        <text x={PAD.left} y={HEIGHT - 16}>Superávit ↓</text>
+        {[reach, -reach].map(value => (
           <g key={value}>
-            <line className={value === 0 ? 'zero' : ''} x1={PAD.left} x2={WIDTH - PAD.right} y1={y(value)} y2={y(value)} />
+            <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(value)} y2={y(value)} />
             <text x={PAD.left - 6} y={y(value)} textAnchor="end" dominantBaseline="middle">{kcal.format(Math.abs(value))}</text>
           </g>
         ))}
         {days.map((day, index) => {
-          const cx = PAD.left + slot * (index + .5)
-          if (!day.balance) return <circle key={day.date} className="empty" cx={cx} cy={y(0)} r="2" />
-          const height = Math.max(4, y(day.balance.low) - y(day.balance.high))
+          const from = PAD.left + slot * index
+          if (!day.balance) return <circle key={day.date} className="empty" cx={from + slot / 2} cy={y(0)} r="2.5" />
           return (
             <g key={day.date} tabIndex={0} role="img" aria-label={`${dayLabel(day.date)}: ${describe(day.balance)}`}
               onPointerEnter={() => setActive(day.date)} onFocus={() => setActive(day.date)} onClick={() => setActive(day.date)}>
-              <rect className="hit" x={cx - slot / 2} y={PAD.top} width={slot} height={HEIGHT - PAD.top - PAD.bottom} />
-              <rect className={`bar ${sign(day.balance)}${day.date === shown?.date ? ' active' : ''}`}
-                x={cx - Math.min(14, slot - 4) / 2} y={y(day.balance.high)} width={Math.min(14, slot - 4)} height={height} rx="4" />
+              <rect className="hit" x={from} y={PAD.top} width={slot} height={HEIGHT - PAD.top - PAD.bottom} />
+              <path className={`wave ${sign(day.balance)}${day.date === shown?.date ? ' active' : ''}`}
+                d={wave(from, slot, y(0), y(middle(day.balance)))} />
             </g>
           )
         })}
+        <line className="zero" x1={PAD.left} x2={WIDTH - PAD.right} y1={y(0)} y2={y(0)} />
+        <text x={PAD.left - 6} y={y(0)} textAnchor="end" dominantBaseline="middle">0</text>
+        <text x={PAD.left} y={HEIGHT - 2}>{short(days[0].date)}</text>
+        <text x={WIDTH - PAD.right} y={HEIGHT - 2} textAnchor="end">{short(days.at(-1)!.date)}</text>
       </svg>
       <ul className="legend">
+        <li><span className="swatch line" />Tu mantenimiento{spend && `: unas ${kcal.format(Math.round(middle(spend) / 10) * 10)} kcal`}</li>
         <li><span className="swatch deficit" />Déficit</li>
         <li><span className="swatch surplus" />Superávit</li>
         <li><span className="swatch unclear" />Sin determinar</li>
       </ul>
-      {shown && <figcaption>{dayLabel(shown.date)}: {describe(shown.balance!)}</figcaption>}
+      {shown ? <figcaption>{dayLabel(shown.date)}: {describe(shown.balance!)}</figcaption>
+        : <figcaption>Las ondas aparecen en los días que marques como completos.</figcaption>}
     </figure>
   )
 }
 
 /** Days with any record in the last four weeks. A count, not a streak: a missed day takes nothing away. */
 function Consistency({ journal, today }: { journal: Journal; today: string }) {
-  const days = energyDays(journal.data!.entries, { sex: null, heightCm: null, age: null }, today, 28)
-  const noted = new Set(journal.data!.entries.map(row => localDay(row.at)))
-  const count = days.filter(day => noted.has(day.date)).length
-  return (
-    <section className="space-y-2" aria-labelledby="consistency-heading">
-      <h3 id="consistency-heading">Tu constancia</h3>
-      <p><strong>{count}</strong> de los últimos 28 días con algún registro{count >= 20 ? '. Vas muy bien.' : count >= 8 ? '. Cada día suma.' : '.'}</p>
-      <ul className="consistency" aria-label="Últimos 28 días">
-        {days.map(day => {
-          const state = day.complete ? 'complete' : noted.has(day.date) ? 'noted' : ''
-          const label = `${dayLabel(day.date)}: ${day.complete ? 'comidas completas' : state ? 'con registros' : 'sin registros'}`
-          return <li key={day.date} className={state} aria-label={label} title={label} />
-        })}
-      </ul>
-    </section>
-  )
+  const last = new Set(lastDays(today, 28))
+  const count = new Set(journal.data!.entries.map(row => localDay(row.at)).filter(day => last.has(day))).size
+  return <p><strong>{count}</strong> de los últimos 28 días con algún registro{count >= 20 ? '. Vas muy bien.' : count >= 8 ? '. Cada día suma.' : '.'}</p>
 }
 
 export function EnergyCard({ journal, body, showBalance }: { journal: Journal; body: Body; showBalance: boolean }) {
@@ -120,7 +125,7 @@ export function EnergyCard({ journal, body, showBalance }: { journal: Journal; b
               )}
             </div>
           ) : <p>Faltan datos para el promedio: llevas {energyDays(entries, body, today, 7).filter(day => day.balance).length} de 3 días completos esta semana.</p>}
-          {balanced > 0 && <BalanceChart days={days} />}
+          <WaveChart days={days} />
           {days.some(day => tooLittle(day, body.sex)) && (
             <p className="caution">Algún día registraste muy poca comida frente a tu gasto. No es una meta: comer con
               regularidad ayuda a sostener el proceso. Si se repite, consulta a un profesional.</p>
