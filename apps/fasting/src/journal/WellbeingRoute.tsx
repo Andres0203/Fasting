@@ -2,6 +2,7 @@ import { GlassCard } from '../../../../packages/shared-ui/components'
 import { EntryList } from './EntryList'
 import { digestionForm, digestionSummary, moodForm, sleepForm, triggerLabels } from './forms'
 import { Observed } from './Observed'
+import { Report } from './Report'
 import { minutesLabel } from '../domain/journal/summary'
 import { useDisplay, type ApplyAppearance } from './useDisplay'
 import { useJournal } from './useJournal'
@@ -54,6 +55,7 @@ export default function WellbeingRoute({ applyAppearance }: { applyAppearance: A
                 : 'Sueño registrado'}</p>} />
           </GlassCard>
           <Observed entries={data.entries} />
+          <Report entries={data.entries} />
         </>
       ) : !journal.error && <GlassCard><p>Abriendo tus registros…</p></GlassCard>}
     </>

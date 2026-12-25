@@ -378,3 +378,5 @@ fieldset { min-width: 0; }
 .button-secondary[aria-pressed="true"]::before { content: "✓ " / ""; }
 
 .menu-page { width: 5rem; height: 6.5rem; object-fit: cover; border-radius: .75rem; }
+.report { overflow-wrap: anywhere; }
+.report-item { padding-inline-start: .75rem; }

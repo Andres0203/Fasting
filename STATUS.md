@@ -114,3 +114,6 @@ Uso de datos reales del propietario autorizado, solo en su dispositivo: [registr
 
 ## Lo que Ritmo sabe de mí B05 — integrado (PR #39)
 [Registro](docs/tasks/4.3-memoria.md). Sin cambios en el servidor. Pendiente B06.
+
+## Informe de digestión — integrado (PR #40)
+[Registro](docs/tasks/5.1-informe.md). Sin cambios en el servidor.
