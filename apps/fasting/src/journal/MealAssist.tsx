@@ -5,6 +5,7 @@ import { estimateContext } from '../domain/ai/context'
 import { matchingMeals, plain } from '../domain/journal/known-meals'
 import type { Values } from './EntryList'
 import { estimateValues, mealForm, mealItems } from './forms'
+import { Ingredients } from './Ingredients'
 import { estimateMeal, loadCamera } from './meal-camera'
 
 type Props = { entries: readonly JournalEntry[]; values: Values; fill: (changes: Values) => void; showCalories: boolean }
@@ -26,6 +27,15 @@ export function MealAssist({ entries, values, fill, showCalories }: Props) {
   const items = mealItems(values.items)
   const matches = items.length ? [] : matchingMeals(entries, description).slice(0, 3)
   const config = loadCamera()
+
+  /** One more ingredient: an identical one already recorded costs nothing. */
+  async function ingredient(name: string, quantity: string) {
+    const known = entries.flatMap(row => row.kind === 'meal' ? row.items : [])
+      .find(item => plain(item.name) === plain(name) && plain(item.portion) === plain(quantity))
+    if (known) return [known]
+    if (!config) throw new Error('Para calcularlo activa la cámara, que usa el mismo servidor, o escribe sus calorías.')
+    return (await estimateMeal(config, estimateContext(name, quantity))).items
+  }
 
   async function calculate() {
     setProblem('')
@@ -80,17 +90,9 @@ export function MealAssist({ entries, values, fill, showCalories }: Props) {
         </>
       )}
       {items.length > 0 && (
-        <ul className="fast-history" aria-label="Ingredientes estimados">
-          {items.map((item, index) => (
-            <li key={index} className="list-row">
-              <span>{item.name} · {item.portion}{showCalories && ` · ${item.kcalMin}–${item.kcalMax} kcal`}</span>
-              <SecondaryButton aria-label={`Quitar ingrediente ${item.name}`} onClick={() => {
-                const rest = items.filter((_, other) => other !== index)
-                fill(rest.length ? estimateValues(rest) : { items: '', kcalMin: '', kcalMax: '' })
-              }}>Quitar</SecondaryButton>
-            </li>
-          ))}
-        </ul>
+        <Ingredients items={items} showCalories={showCalories} estimate={ingredient} change={next => {
+          latest.current?.fill(next.length ? estimateValues(next) : { items: '', kcalMin: '', kcalMax: '' })
+        }} />
       )}
       {note && <p role="status">{note}</p>}
       {problem && <p role="alert">{problem}</p>}
